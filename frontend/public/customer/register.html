@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户注册 - 剧院票务管理系统</title>
+    <script src="https://modao.cc/agent-py/static/source/js/tailwindcss.js"></script>
+    <script src="https://modao.cc/agent-py/static/source/js/iconify-icon.min.js"></script>
+    <link rel="stylesheet" href="/css/theater.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .input-error { border-color: #ef4444 !important; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2); }
+        .field-error { color: #ef4444; font-size: 12px; margin-top: 4px; display: none; }
+        .required-star { color: #ef4444; margin-left: 2px; }
+    </style>
+</head>
+<body class="login-page">
+    <div class="login-box">
+        <div class="logo-area">
+            <div class="logo-icon">
+                <iconify-icon icon="solar:planet-3-bold-duotone"></iconify-icon>
+            </div>
+            <h1>TTMS<span>智脑</span></h1>
+            <div class="subtitle">剧院票务管理系统</div>
+        </div>
+        <form id="registerForm">
+            <div class="form-group">
+                <label class="form-label">用户名<span class="required-star">*</span></label>
+                <input class="input" type="text" name="username" required placeholder="请输入用户名" id="reg-username">
+                <div class="field-error" id="err-username">不能为空！</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">密码<span class="required-star">*</span></label>
+                <input class="input" type="password" name="password" value="aA@123456" readonly onfocus="this.removeAttribute('readonly')" id="reg-password">
+                <div class="field-error" id="err-password">不能为空！</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">姓名</label>
+                <input class="input" type="text" name="name" required placeholder="请输入姓名">
+            </div>
+            <div class="form-group">
+                <label class="form-label">电话</label>
+                <input class="input" type="text" name="phone" placeholder="请输入电话">
+            </div>
+            <div class="form-group">
+                <label class="form-label">邮箱</label>
+                <input class="input" type="email" name="email" placeholder="请输入邮箱">
+            </div>
+            <button type="submit" class="btn btn-primary w-full btn-lg">注册</button>
+            <div class="login-link">
+                <a href="login.html">已有账号? 立即登录 →</a>
+            </div>
+        </form>
+    </div>
+    <script src="/js/api.js"></script>
+    <script>
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            document.querySelectorAll('.input-error').forEach(el => el.classList.remove('input-error'));
+            document.querySelectorAll('.field-error').forEach(el => el.style.display = 'none');
+
+            const username = document.getElementById('reg-username');
+            const password = document.getElementById('reg-password');
+            let valid = true;
+
+            if (!username.value.trim()) {
+                username.classList.add('input-error');
+                document.getElementById('err-username').style.display = 'block';
+                valid = false;
+            }
+            if (!password.value.trim()) {
+                password.classList.add('input-error');
+                document.getElementById('err-password').style.display = 'block';
+                valid = false;
+            }
+
+            if (!valid) return;
+
+            const formData = new FormData(e.target);
+            const data = {};
+            formData.forEach((v, k) => data[k] = v);
+            const result = await api.customer.register(data);
+            alert(result.resMsg);
+            if (result.resCode === 10000) {
+                window.location.href = 'login.html';
+            }
+        });
+
+        document.getElementById('reg-username').addEventListener('input', function() {
+            this.classList.remove('input-error');
+            document.getElementById('err-username').style.display = 'none';
+        });
+        document.getElementById('reg-password').addEventListener('input', function() {
+            this.classList.remove('input-error');
+            document.getElementById('err-password').style.display = 'none';
+        });
+    </script>
+</body>
+</html>

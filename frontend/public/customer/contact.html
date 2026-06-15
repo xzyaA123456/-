@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>联系我们 - 剧院票务管理系统</title>
+    <script src="https://modao.cc/agent-py/static/source/js/tailwindcss.js"></script>
+    <script src="https://modao.cc/agent-py/static/source/js/iconify-icon.min.js"></script>
+    <link rel="stylesheet" href="/css/theater.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        .contact-item {
+            display: flex; align-items: flex-start; gap: 14px;
+            padding: 14px 0; border-bottom: 1px solid rgba(30, 41, 59, 0.5);
+        }
+        .contact-item:last-child { border-bottom: none; }
+        .contact-icon {
+            width: 40px; height: 40px; border-radius: 8px;
+            background: rgba(6, 182, 212, 0.12); color: #22d3ee;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+        }
+        .contact-text h4 { font-size: 14px; color: #e2e8f0; margin-bottom: 4px; }
+        .contact-text p { font-size: 13px; color: #94a3b8; line-height: 1.6; margin: 0; }
+        .contact-form .form-group { margin-bottom: 16px; }
+        .contact-form .form-group label {
+            display: block; font-size: 14px; color: #94a3b8; margin-bottom: 4px;
+        }
+        .contact-form .form-group input,
+        .contact-form .form-group textarea {
+            width: 100%; padding: 10px 14px;
+            border: 1px solid #334155; border-radius: 8px;
+            background: rgba(15, 23, 42, 0.4); color: #e2e8f0;
+        }
+        .contact-form .form-group textarea { resize: vertical; min-height: 100px; }
+        .contact-map {
+            margin-top: 30px; border-radius: 12px; overflow: hidden;
+            height: 250px; background: rgba(15, 23, 42, 0.6); border: 1px solid #334155;
+            display: flex; align-items: center; justify-content: center;
+            color: #64748b; font-size: 14px;
+        }
+        .contact-faq { margin-top: 30px; }
+        .contact-faq h3 {
+            font-size: 16px; font-weight: 600; color: #f1f5f9;
+            margin-bottom: 20px; padding-bottom: 12px;
+            border-bottom: 1px solid #334155;
+        }
+        .faq-item {
+            background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(51, 65, 85, 0.5);
+            border-radius: 10px; margin-bottom: 10px;
+        }
+        .faq-question {
+            padding: 14px 20px; cursor: pointer; font-size: 14px;
+            display: flex; justify-content: space-between; align-items: center;
+            font-weight: 500; color: #e2e8f0;
+        }
+        .faq-question:hover { color: #22d3ee; }
+        .faq-question .arrow { transition: transform 0.3s; font-size: 12px; color: #64748b; }
+        .faq-question.open .arrow { transform: rotate(90deg); }
+        .faq-answer {
+            padding: 0 20px 14px; font-size: 13px; color: #94a3b8;
+            line-height: 1.8; display: none;
+        }
+        .faq-answer.show { display: block; }
+        @media (max-width: 768px) { .contact-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="absolute top-0 right-0 w-[500px] h-[500px] bg-cyan-600/10 blur-[120px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="absolute bottom-0 left-0 w-[300px] h-[300px] bg-indigo-600/10 blur-[100px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="customer-header">
+    <a href="index.html" class="brand">
+        <iconify-icon icon="solar:planet-3-bold-duotone"></iconify-icon>
+        TTMS<span>智脑</span>
+    </a>
+    <div class="customer-nav">
+        <a href="index.html">首页</a>
+        <a href="booking.html">在线购票</a>
+        <a href="ranking.html">榜单</a>
+        <a href="orders.html">我的订单</a>
+        <a href="profile.html">个人中心</a>
+        <span class="user-name" id="userName"></span>
+        <a href="#" id="logoutBtn">退出</a>
+        <a href="contact.html">联系</a>
+    </div>
+</div>
+
+<div class="container customer-page" style="display:block;">
+    <h2 class="page-title">📞 联系我们</h2>
+    <div class="contact-grid">
+        <div>
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📍 联系方式</span>
+                </div>
+                <div class="contact-item">
+                    <div class="contact-icon">🏛</div>
+                    <div class="contact-text">
+                        <h4>剧院地址</h4>
+                        <p>北京市朝阳区建国路88号<br>TTMS艺术中心</p>
+                    </div>
+                </div>
+                <div class="contact-item">
+                    <div class="contact-icon">📞</div>
+                    <div class="contact-text">
+                        <h4>客服电话</h4>
+                        <p>400-888-9999<br>工作日 09:00 - 21:00</p>
+                    </div>
+                </div>
+                <div class="contact-item">
+                    <div class="contact-icon">✉️</div>
+                    <div class="contact-text">
+                        <h4>电子邮箱</h4>
+                        <p>service@ttms-theatre.com<br>support@ttms-theatre.com</p>
+                    </div>
+                </div>
+                <div class="contact-item">
+                    <div class="contact-icon">🕐</div>
+                    <div class="contact-text">
+                        <h4>营业时间</h4>
+                        <p>周一至周日 09:00 - 22:00<br>节假日正常营业</p>
+                    </div>
+                </div>
+                <div class="contact-item">
+                    <div class="contact-icon">💬</div>
+                    <div class="contact-text">
+                        <h4>微信公众号</h4>
+                        <p>TTMS剧院票务<br>关注获取最新演出资讯</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="contact-map">
+                🗺 TTMS艺术中心 · 北京市朝阳区建国路88号
+            </div>
+        </div>
+
+        <div>
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">💬 在线留言</span>
+                </div>
+                <form class="contact-form" id="contactForm">
+                    <div class="form-group">
+                        <label>您的姓名</label>
+                        <input type="text" id="contactName" placeholder="请输入姓名" required>
+                    </div>
+                    <div class="form-group">
+                        <label>联系方式</label>
+                        <input type="text" id="contactPhone" placeholder="电话或邮箱" required>
+                    </div>
+                    <div class="form-group">
+                        <label>留言主题</label>
+                        <input type="text" id="contactSubject" placeholder="请选择主题" required>
+                    </div>
+                    <div class="form-group">
+                        <label>留言内容</label>
+                        <textarea id="contactMessage" placeholder="请详细描述您的问题或建议..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn-primary">提交留言</button>
+                </form>
+            </div>
+
+            <div class="contact-faq">
+                <h3>❓ 常见问题</h3>
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span>如何在线购票？</span>
+                        <span class="arrow">▶</span>
+                    </div>
+                    <div class="faq-answer">在首页浏览剧目，点击进入详情页后选择"立即购票"，然后选择场次和座位，确认订单即可完成购票。购票后可在"我的订单"中查看订单信息。</div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span>如何退票/退款？</span>
+                        <span class="arrow">▶</span>
+                    </div>
+                    <div class="faq-answer">在"我的订单"中找到需要退款的订单，点击"申请退款"按钮即可。退款会在3-5个工作日内原路返回。注意：演出开始后将无法退票。</div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span>入场需要携带什么？</span>
+                        <span class="arrow">▶</span>
+                    </div>
+                    <div class="faq-answer">请携带购票时使用的有效证件（身份证/护照）和电子票二维码，建议提前30分钟到达剧院，以便顺利入场。</div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        <span>儿童需要购票吗？</span>
+                        <span class="arrow">▶</span>
+                    </div>
+                    <div class="faq-answer">1.2米以下儿童谢绝入场（儿童专场除外），1.2米以上儿童需凭票入场。部分演出可能有特殊规定，请以具体剧目说明为准。</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer class="customer-footer">
+    <p>TTMS剧院票务管理系统 · 全栈智脑</p>
+</footer>
+
+<script src="/js/api.js"></script>
+<script>
+    const customer = JSON.parse(sessionStorage.getItem('customer') || '{}');
+    document.getElementById('userName').textContent = customer.name || '用户';
+    if (!customer.id) window.location.href = 'login.html';
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await api.customer.logout();
+        sessionStorage.removeItem('customer');
+        window.location.href = 'login.html';
+    });
+
+    async function loadOrdersModal() {
+        const res = await api.sale.listByCustomer(customer.id);
+        const list = document.getElementById('ordersList') || createOrdersModal();
+        if (res.data && res.data.length > 0) {
+            list.innerHTML = res.data.map(s => `
+                <div class="card" style="margin-bottom:15px;">
+                    <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
+                        <span>订单号: ${s.id}${s.overdue ? ' ⏰' : ''}</span>
+                        <span class="status-tag status-${s.status}">${getStatusText(s.status, 'sale')}</span>
+                    </div>
+                    <p>金额: <strong class="price">￥${s.totalMoney}</strong></p>
+                    <p>时间: ${formatDate(s.saleTime)}</p>
+                    ${s.status === 1 && !s.overdue ? '<button class="btn-danger" style="margin-top:10px;" onclick="refundOrder(' + s.id + ')">申请退款</button>' : ''}
+                </div>
+            `).join('');
+        } else {
+            list.innerHTML = '<p style="text-align:center;color:#8c8c8c;">暂无订单</p>';
+        }
+        showModal('ordersModal');
+    }
+
+    function createOrdersModal() {
+        const modal = document.createElement('div');
+        modal.className = 'modal';
+        modal.id = 'ordersModal';
+        modal.onclick = function(e) { if (e.target.id === 'ordersModal') hideModal('ordersModal'); };
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width:900px;" onclick="event.stopPropagation()">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:10px;border-bottom:1px solid #e8e8e8;">
+                    <h3 style="margin:0;">我的订单</h3>
+                    <span onclick="hideModal('ordersModal')" style="cursor:pointer;font-size:24px;">&times;</span>
+                </div>
+                <div id="ordersList"></div>
+            </div>`;
+        document.body.appendChild(modal);
+        return document.getElementById('ordersList');
+    }
+
+    async function refundOrder(saleId) {
+        if (!confirm('确认退款?')) return;
+        const res = await api.sale.refund(saleId);
+        alert(res.resMsg);
+        if (res.resCode === 10000) loadOrdersModal();
+    }
+
+    function toggleFaq(el) {
+        el.classList.toggle('open');
+        const answer = el.nextElementSibling;
+        answer.classList.toggle('show');
+    }
+
+    document.getElementById('contactForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const name = document.getElementById('contactName').value.trim();
+        const phone = document.getElementById('contactPhone').value.trim();
+        const subject = document.getElementById('contactSubject').value.trim();
+        const message = document.getElementById('contactMessage').value.trim();
+        if (!name || !phone || !subject || !message) {
+            alert('请填写所有必填项');
+            return;
+        }
+        alert('感谢您的留言！我们将尽快与您联系。');
+        this.reset();
+    });
+</script>
+</body>
+</html>

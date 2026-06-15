@@ -1,0 +1,2476 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>TTMS 剧院票务管理系统 - 全栈智脑</title>
+<!-- Tailwind CSS -->
+<script src="https://modao.cc/agent-py/static/source/js/tailwindcss.js"></script>
+<!-- Iconify 图标 -->
+<script src="https://modao.cc/agent-py/static/source/js/iconify-icon.min.js"></script>
+<!-- ECharts 图表 -->
+<script src="https://modao.cc/agent-py/static/source/js/echarts.min.js"></script>
+<script src="/js/api.js"></script>
+<style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: #020617;
+            color: #f1f5f9;
+            overflow: hidden;
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        .glass-card:hover {
+            border-color: rgba(34, 211, 238, 0.4);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+        }
+
+        .sidebar-item.active {
+            background: linear-gradient(90deg, rgba(6, 182, 212, 0.15) 0%, rgba(6, 182, 212, 0) 100%);
+            border-left: 4px solid #22d3ee;
+            color: #22d3ee;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 10px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .page-content {
+            display: none;
+        }
+        .page-content.active {
+            display: block;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-overlay.open {
+            display: flex;
+        }
+        .modal-content {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 1rem;
+            max-width: 640px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 2rem;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .seat-cell {
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 600;
+        }
+        .seat-cell:hover {
+            transform: scale(1.15);
+        }
+        .seat-available { background: #065f46; border: 1px solid #10b981; color: #6ee7b7; }
+        .seat-sold { background: #7f1d1d; border: 1px solid #ef4444; color: #fca5a5; }
+        .seat-locked { background: #1e293b; border: 1px solid #475569; color: #64748b; }
+        .input-error { border-color: #ef4444 !important; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2); }
+        .field-error { color: #ef4444; font-size: 12px; margin-top: 4px; display: none; }
+        .dropdown-wrap { position:relative; }
+        .dropdown-item:hover { background:rgba(34,211,238,0.1); color:#22d3ee !important; }
+        .dropdown-item.active { background:rgba(34,211,238,0.15); color:#22d3ee !important; }
+        /* Counter Sale Wizard */
+        .wizard-step { display: none; }
+        .wizard-step.active { display: block; animation: fadeIn 0.3s ease-out; }
+        .step-indicator { display: flex; gap: 8px; margin-bottom: 24px; }
+        .step-dot { flex: 1; text-align: center; padding: 10px; border-radius: 8px; font-size: 13px; background: rgba(30,41,59,0.5); color: #64748b; transition: all 0.3s; cursor: default; }
+        .step-dot.active { background: rgba(34,211,238,0.15); color: #22d3ee; border: 1px solid rgba(34,211,238,0.3); }
+        .step-dot.done { background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
+        .seat-available.cursor-pointer { cursor: pointer; }
+        .seat-available.cursor-pointer:hover { transform: scale(1.15); }
+        .seat-selected { background: #0e7490; border: 1px solid #22d3ee; color: #fff; }
+        .counter-customer-card { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: rgba(15,23,42,0.6); border: 1px solid rgba(51,65,85,0.5); border-radius: 10px; margin-bottom: 8px; transition: all 0.2s; cursor: pointer; }
+        .counter-customer-card:hover { border-color: rgba(34,211,238,0.3); background: rgba(34,211,238,0.05); }
+        .counter-customer-card.selected { border-color: #22d3ee; background: rgba(34,211,238,0.1); }
+        .counter-schedule-card { padding: 12px 16px; background: rgba(15,23,42,0.6); border: 1px solid rgba(51,65,85,0.5); border-radius: 10px; margin-bottom: 8px; cursor: pointer; transition: all 0.2s; }
+        .counter-schedule-card:hover { border-color: rgba(34,211,238,0.3); background: rgba(34,211,238,0.05); }
+        .counter-schedule-card.selected { border-color: #22d3ee; background: rgba(34,211,238,0.1); }
+        .seat-legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #94a3b8; }
+        .seat-legend-item .seat { width: 18px; height: 18px; border-radius: 4px; }
+    </style>
+</head>
+<body class="h-screen flex">
+<!-- 侧边导航栏 -->
+<aside class="w-64 flex-shrink-0 bg-[#0f172a] border-r border-slate-800 flex flex-col transition-all duration-300 z-50" id="sidebar">
+<div class="p-6 flex items-center gap-3">
+<div class="w-10 h-10 bg-cyan-500 rounded-lg flex items-center justify-center shadow-lg shadow-cyan-500/20">
+<iconify-icon class="text-white text-2xl" icon="solar:planet-3-bold-duotone"></iconify-icon>
+</div>
+<div class="font-bold text-xl tracking-tight text-white" id="logo-text">TTMS<span class="text-cyan-400">智脑</span></div>
+</div>
+<nav class="flex-1 px-4 py-4 space-y-1 overflow-y-auto custom-scrollbar">
+<div class="text-xs font-semibold text-slate-500 uppercase tracking-wider px-2 mb-2">核心运营</div>
+<a class="sidebar-item active flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/50 transition-colors group" href="javascript:void(0)" onclick="switchPage('dashboard', this)">
+<iconify-icon class="text-xl" icon="solar:widget-5-bold-duotone"></iconify-icon>
+<span class="font-medium">运营总览</span>
+</a>
+<a class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/50 transition-colors group" href="javascript:void(0)" onclick="switchPage('studio', this)">
+<iconify-icon class="text-xl" icon="solar:buildings-bold-duotone"></iconify-icon>
+<span class="font-medium">演出厅管理</span>
+</a>
+<a class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/50 transition-colors group" href="javascript:void(0)" onclick="switchPage('play', this)">
+<iconify-icon class="text-xl" icon="solar:clapperboard-bold-duotone"></iconify-icon>
+<span class="font-medium">剧目管理</span>
+</a>
+<a class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/50 transition-colors group" href="javascript:void(0)" onclick="switchPage('schedule', this)">
+<iconify-icon class="text-xl" icon="solar:calendar-date-bold-duotone"></iconify-icon>
+<span class="font-medium">演出计划管理</span>
+</a>
+<div class="text-xs font-semibold text-slate-500 uppercase tracking-wider px-2 mt-4 mb-2">票务·销售</div>
+<a class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/50 transition-colors group" href="javascript:void(0)" onclick="switchPage('seat', this)">
+<iconify-icon class="text-xl" icon="solar:armchair-bold-duotone"></iconify-icon>
+<span class="font-medium">座位管理</span>
+</a>
+<a class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/50 transition-colors group" href="javascript:void(0)" onclick="switchPage('sale', this)">
+<iconify-icon class="text-xl" icon="solar:ticket-bold-duotone"></iconify-icon>
+<span class="font-medium">票务销售与订单</span>
+</a>
+<a class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/50 transition-colors group" href="javascript:void(0)" onclick="switchPage('verification', this)">
+<iconify-icon class="text-xl" icon="solar:shield-check-bold-duotone"></iconify-icon>
+<span class="font-medium">票务管理</span>
+</a>
+<div class="text-xs font-semibold text-slate-500 uppercase tracking-wider px-2 mt-4 mb-2">评价总览</div>
+<a class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/50 transition-colors group" href="javascript:void(0)" onclick="switchPage('review', this)">
+<iconify-icon class="text-xl" icon="solar:star-bold-duotone"></iconify-icon>
+<span class="font-medium">客户评价</span>
+</a>
+<div class="text-xs font-semibold text-slate-500 uppercase tracking-wider px-2 mt-4 mb-2">人员·客户</div>
+<a class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/50 transition-colors group" href="javascript:void(0)" onclick="switchPage('employee', this)">
+<iconify-icon class="text-xl" icon="solar:user-id-bold-duotone"></iconify-icon>
+<span class="font-medium">员工管理</span>
+</a>
+<a class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/50 transition-colors group" href="javascript:void(0)" onclick="switchPage('customer', this)">
+<iconify-icon class="text-xl" icon="solar:users-group-rounded-bold-duotone"></iconify-icon>
+<span class="font-medium">客户管理</span>
+</a>
+
+</nav>
+<div class="p-4 border-t border-slate-800">
+<button class="w-full flex items-center justify-center gap-2 py-2 text-slate-400 hover:text-white transition-colors" id="toggle-sidebar">
+<iconify-icon class="text-xl" icon="solar:side-menu-bold-duotone"></iconify-icon>
+<span id="toggle-text">收起导航</span>
+</button>
+</div>
+</aside>
+<!-- 主内容区 -->
+<main class="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+<div class="absolute top-0 right-0 w-[500px] h-[500px] bg-cyan-600/10 blur-[120px] rounded-full -z-10"></div>
+<div class="absolute bottom-0 left-0 w-[300px] h-[300px] bg-indigo-600/10 blur-[100px] rounded-full -z-10"></div>
+<!-- 顶部状态栏 -->
+<header class="h-16 flex-shrink-0 border-b border-slate-800/50 bg-[#020617]/80 backdrop-blur-md flex items-center justify-between px-8 z-40">
+<div class="flex items-center gap-4">
+<h2 class="text-lg font-semibold text-white" id="page-title">运营总览</h2>
+<div class="hidden md:flex items-center bg-slate-900/80 border border-slate-700 rounded-full px-3 py-1.5 gap-2">
+<iconify-icon class="text-slate-500" icon="solar:magnifer-linear"></iconify-icon>
+<input readonly onfocus="this.removeAttribute('readonly')" class="bg-transparent border-none outline-none text-sm w-64 text-slate-300 placeholder:text-slate-600" id="global-search" placeholder="搜索剧目、订单或客户..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="relative p-2 text-slate-400 hover:text-white transition-colors">
+<iconify-icon class="text-2xl" icon="solar:bell-bing-bold-duotone"></iconify-icon>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-[#020617]"></span>
+</button>
+<div class="h-8 w-[1px] bg-slate-800"></div>
+<div class="flex items-center gap-3 relative cursor-pointer" id="userDropdownToggle">
+<div class="text-right hidden sm:block">
+<div class="text-sm font-medium text-white" id="adminName">管理员</div>
+<div class="text-xs text-slate-500">系统管理员</div>
+</div>
+<div class="w-10 h-10 rounded-full border-2 border-slate-700 bg-cyan-500 flex items-center justify-center text-white font-bold text-sm" id="adminAvatar">管</div>
+<div class="absolute top-full right-0 mt-2 w-48 bg-[#0f172a] border border-slate-700 rounded-xl shadow-xl shadow-black/50 py-2 hidden z-50" id="userDropdown">
+<div class="px-4 py-2 border-b border-slate-800">
+<div class="text-sm font-medium text-white" id="dropdownName">管理员</div>
+<div class="text-xs text-slate-500">系统管理员</div>
+</div>
+<button class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:text-cyan-400 hover:bg-slate-800/50 transition-colors" id="dropdownProfile">
+<iconify-icon class="text-lg" icon="solar:user-id-bold-duotone"></iconify-icon> 个人信息
+</button>
+<button class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:text-rose-400 hover:bg-slate-800/50 transition-colors" id="dropdownLogout">
+<iconify-icon class="text-lg" icon="solar:logout-2-bold-duotone"></iconify-icon> 退出登录
+</button>
+</div>
+</div>
+<div class="h-8 w-[1px] bg-slate-800"></div>
+<button class="flex items-center gap-2 px-3 py-1.5 text-slate-400 hover:text-rose-400 transition-colors text-sm" id="logoutBtn" title="退出登录">
+<iconify-icon class="text-xl" icon="solar:logout-2-bold-duotone"></iconify-icon>
+<span class="hidden sm:inline">退出</span>
+</button>
+</div>
+</header>
+<!-- 主滚动容器 -->
+<div class="flex-1 overflow-y-auto py-8 pl-8 pr-0 custom-scrollbar relative">
+<!-- ======================================================================== -->
+<!-- 1. 运营总览 Dashboard -->
+<!-- ======================================================================== -->
+<section class="page-content active space-y-8" id="page-dashboard">
+<div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-7 gap-3">
+<div class="glass-card p-4 rounded-xl cursor-pointer transition-all hover:border-cyan-400 hover:bg-slate-800/50" onclick="showDashboardDetail('shows')">
+<div class="flex justify-between items-start mb-2">
+<div class="p-2 bg-cyan-500/10 rounded-lg text-cyan-400">
+<iconify-icon class="text-2xl" icon="solar:calendar-mark-bold-duotone"></iconify-icon>
+</div>
+</div>
+<div class="text-slate-400 text-xs mb-1">今日演出场次</div>
+<div class="text-2xl font-bold text-white tracking-tight" id="dash-today-shows">5 场</div>
+</div>
+<div class="glass-card p-4 rounded-xl cursor-pointer transition-all hover:border-indigo-400 hover:bg-slate-800/50" onclick="showDashboardDetail('plays')">
+<div class="flex justify-between items-start mb-2">
+<div class="p-2 bg-indigo-500/10 rounded-lg text-indigo-400">
+<iconify-icon class="text-2xl" icon="solar:clapperboard-play-bold-duotone"></iconify-icon>
+</div>
+</div>
+<div class="text-slate-400 text-xs mb-1">总剧目数</div>
+<div class="text-2xl font-bold text-white tracking-tight" id="dash-total-plays">12</div>
+</div>
+<div class="glass-card p-4 rounded-xl cursor-pointer transition-all hover:border-purple-400 hover:bg-slate-800/50" onclick="showDashboardDetail('customers')">
+<div class="flex justify-between items-start mb-2">
+<div class="p-2 bg-purple-500/10 rounded-lg text-purple-400">
+<iconify-icon class="text-2xl" icon="solar:users-group-rounded-bold-duotone"></iconify-icon>
+</div>
+</div>
+<div class="text-slate-400 text-xs mb-1">总客户数</div>
+<div class="text-2xl font-bold text-white tracking-tight" id="dash-total-customers">1,286</div>
+</div>
+<div class="glass-card p-4 rounded-xl cursor-pointer transition-all hover:border-emerald-400 hover:bg-slate-800/50" onclick="showDashboardDetail('todayRevenue')">
+<div class="flex justify-between items-start mb-2">
+<div class="p-2 bg-emerald-500/10 rounded-lg text-emerald-400">
+<iconify-icon class="text-2xl" icon="solar:wad-of-money-bold-duotone"></iconify-icon>
+</div>
+</div>
+<div class="text-slate-400 text-xs mb-1">今日票房收入</div>
+<div class="text-2xl font-bold text-white tracking-tight" id="dash-today-revenue">¥0</div>
+</div>
+<div class="glass-card p-4 rounded-xl cursor-pointer transition-all hover:border-sky-400 hover:bg-slate-800/50" onclick="showDashboardDetail('monthRevenue')">
+<div class="flex justify-between items-start mb-2">
+<div class="p-2 bg-sky-500/10 rounded-lg text-sky-400">
+<iconify-icon class="text-2xl" icon="solar:calendar-search-bold-duotone"></iconify-icon>
+</div>
+</div>
+<div class="text-slate-400 text-xs mb-1">月票房收入</div>
+<div class="text-2xl font-bold text-white tracking-tight" id="dash-month-revenue">¥0</div>
+</div>
+<div class="glass-card p-4 rounded-xl cursor-pointer transition-all hover:border-rose-400 hover:bg-slate-800/50" onclick="showDashboardDetail('yearRevenue')">
+<div class="flex justify-between items-start mb-2">
+<div class="p-2 bg-rose-500/10 rounded-lg text-rose-400">
+<iconify-icon class="text-2xl" icon="solar:graph-new-up-bold-duotone"></iconify-icon>
+</div>
+</div>
+<div class="text-slate-400 text-xs mb-1">年票房收入</div>
+<div class="text-2xl font-bold text-white tracking-tight" id="dash-year-revenue">¥0</div>
+</div>
+<div class="glass-card p-4 rounded-xl cursor-pointer transition-all hover:border-amber-400 hover:bg-slate-800/50" onclick="showDashboardDetail('occupancy')">
+<div class="flex justify-between items-start mb-2">
+<div class="p-2 bg-amber-500/10 rounded-lg text-amber-400">
+<iconify-icon class="text-2xl" icon="solar:chart-square-bold-duotone"></iconify-icon>
+</div>
+</div>
+<div class="text-slate-400 text-xs mb-1">上座率</div>
+<div class="text-2xl font-bold text-white tracking-tight" id="dash-occupancy">0%</div>
+</div>
+</div>
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
+<div class="xl:col-span-2 glass-card p-6 rounded-2xl flex flex-col">
+<div class="flex items-center justify-between mb-6">
+<div>
+<h3 class="text-lg font-semibold text-white">近7日票房趋势</h3>
+<p class="text-xs text-slate-500 mt-1">数据同步自票务网关</p>
+</div>
+</div>
+<div class="w-full h-80" id="revenueChart"></div>
+</div>
+<div class="glass-card p-6 rounded-2xl">
+<div class="flex items-center justify-between mb-6">
+<h3 class="text-lg font-semibold text-white">今日演出排期</h3>
+<iconify-icon class="text-slate-400 text-xl" icon="solar:calendar-minimalistic-linear"></iconify-icon>
+</div>
+<div class="space-y-6 relative before:absolute before:inset-0 before:left-[19px] before:w-px before:bg-slate-800 before:z-0" id="today-schedule-list">
+<!-- JS 动态渲染 -->
+</div>
+</div>
+</div>
+<div class="glass-card p-6 rounded-2xl">
+<div class="flex items-center justify-between mb-6">
+<h3 class="text-lg font-semibold text-white">最新订单动态</h3>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left">
+<thead>
+<tr class="text-slate-500 text-xs border-b border-slate-800">
+<th class="pb-3 px-4">订单号</th>
+<th class="pb-3 px-4">客户</th>
+<th class="pb-3 px-4">剧目</th>
+<th class="pb-3 px-4">金额</th>
+<th class="pb-3 px-4">状态</th>
+<th class="pb-3 px-4 text-right">时间</th>
+</tr>
+</thead>
+<tbody class="text-sm" id="dash-order-list"></tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- ======================================================================== -->
+<!-- 2. 演出厅管理 Studio -->
+<!-- ======================================================================== -->
+<section class="page-content space-y-8" id="page-studio">
+<div class="flex justify-between items-center">
+<h3 class="text-xl font-bold text-white">演出厅管理</h3>
+<div class="flex gap-3">
+<button class="flex items-center gap-2 px-6 py-2 bg-cyan-500 text-white rounded-xl text-sm font-medium shadow-lg shadow-cyan-500/20" onclick="openModal('studio-modal')">
+<iconify-icon icon="solar:add-circle-bold"></iconify-icon> 新增演出厅
+</button>
+<button class="flex items-center gap-2 px-5 py-2 bg-emerald-500/80 text-white rounded-xl text-sm font-medium hover:bg-emerald-500 transition-colors" onclick="openModal('studio-batch-modal')">
+<iconify-icon icon="solar:document-add-bold"></iconify-icon> 批量导入
+</button>
+</div>
+</div>
+<div class="glass-card p-6 rounded-2xl">
+<div class="overflow-x-auto">
+<table class="w-full text-left">
+<thead>
+<tr class="text-slate-500 text-xs border-b border-slate-800">
+<th class="pb-3 px-4">ID</th>
+<th class="pb-3 px-4">演出厅名称</th>
+<th class="pb-3 px-4">座位布局</th>
+<th class="pb-3 px-4">总座位数</th>
+<th class="pb-3 px-4">描述</th>
+<th class="pb-3 px-4 text-right">操作</th>
+</tr>
+</thead>
+<tbody class="text-sm" id="studio-table-body"></tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- ======================================================================== -->
+<!-- 3. 剧目管理 Play -->
+<!-- ======================================================================== -->
+<section class="page-content space-y-6" id="page-play">
+<div class="flex justify-between items-center">
+<h3 class="text-xl font-bold text-white">剧目管理</h3>
+<div class="flex gap-3">
+<button class="flex items-center gap-2 px-6 py-2 bg-cyan-500 text-white rounded-xl text-sm font-medium shadow-lg shadow-cyan-500/20" onclick="openModal('play-modal')">
+<iconify-icon icon="solar:add-circle-bold"></iconify-icon> 新增剧目
+</button>
+<button class="flex items-center gap-2 px-5 py-2 bg-emerald-500/80 text-white rounded-xl text-sm font-medium hover:bg-emerald-500 transition-colors" onclick="openModal('play-batch-modal')">
+<iconify-icon icon="solar:document-add-bold"></iconify-icon> 批量导入
+</button>
+</div>
+</div>
+<!-- 筛选栏 -->
+<div class="glass-card rounded-2xl" style="padding:16px 24px;">
+<div class="flex items-center gap-4 flex-wrap">
+<div class="flex items-center bg-slate-900/80 border border-slate-700 rounded-full px-3 py-1.5 gap-2 flex-1 min-w-[200px] max-w-[320px]">
+<iconify-icon class="text-slate-500" icon="solar:magnifer-linear"></iconify-icon>
+<input class="bg-transparent border-none outline-none text-sm text-slate-300 placeholder:text-slate-600 w-full" id="play-search" oninput="renderPlayCards()" placeholder="搜索剧目名称..." type="text"/>
+</div>
+<div class="dropdown-wrap" style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+<button class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 outline-none flex items-center gap-2" id="play-type-btn" onclick="toggleTypeDropdown()">全部分类 <iconify-icon icon="solar:alt-arrow-down-linear" class="text-xs"></iconify-icon></button>
+<div class="dropdown-menu" id="play-type-menu" style="display:none;position:absolute;top:100%;left:0;margin-top:4px;background:#1e293b;border:1px solid #334155;border-radius:8px;padding:4px;z-index:50;min-width:120px;box-shadow:0 8px 24px rgba(0,0,0,0.4);">
+<div class="dropdown-item" data-value="" onclick="selectType(this,'')" style="padding:6px 12px;border-radius:4px;cursor:pointer;color:#94a3b8;font-size:13px;">全部分类</div>
+<div class="dropdown-item" data-value="话剧" onclick="selectType(this,'话剧')" style="padding:6px 12px;border-radius:4px;cursor:pointer;color:#94a3b8;font-size:13px;">话剧</div>
+<div class="dropdown-item" data-value="舞剧" onclick="selectType(this,'舞剧')" style="padding:6px 12px;border-radius:4px;cursor:pointer;color:#94a3b8;font-size:13px;">舞剧</div>
+<div class="dropdown-item" data-value="歌剧" onclick="selectType(this,'歌剧')" style="padding:6px 12px;border-radius:4px;cursor:pointer;color:#94a3b8;font-size:13px;">歌剧</div>
+<div class="dropdown-item" data-value="音乐会" onclick="selectType(this,'音乐会')" style="padding:6px 12px;border-radius:4px;cursor:pointer;color:#94a3b8;font-size:13px;">音乐会</div>
+<div class="dropdown-item" data-value="影视" onclick="selectType(this,'影视')" style="padding:6px 12px;border-radius:4px;cursor:pointer;color:#94a3b8;font-size:13px;">影视</div>
+</div>
+</div>
+<input id="play-type-filter" type="hidden" value=""/>
+<!-- 切换标签 -->
+<div class="flex gap-1 bg-slate-900/50 rounded-lg p-1" id="play-status-tabs">
+<button class="px-4 py-1.5 rounded-md text-sm font-medium text-white bg-cyan-500/20 text-cyan-400" data-status="" onclick="setPlayTab(this)">全部</button>
+<button class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-400 hover:text-white" data-status="1" onclick="setPlayTab(this)">已上架</button>
+<button class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-400 hover:text-white" data-status="0" onclick="setPlayTab(this)">已下架</button>
+</div>
+</div>
+</div>
+<!-- 卡片列表 -->
+<div id="play-card-grid" class="flex flex-col gap-3" style="min-height:200px;"></div>
+</section>
+<!-- ======================================================================== -->
+<!-- 4. 演出计划管理 Schedule -->
+<!-- ======================================================================== -->
+<section class="page-content space-y-8" id="page-schedule">
+<div class="flex justify-between items-center">
+<h3 class="text-xl font-bold text-white">演出计划管理</h3>
+<div class="flex items-center gap-4">
+<select class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 outline-none" id="schedule-filter-play" onchange="loadSchedules()"><option value="">全部剧目</option></select>
+<select class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 outline-none" id="schedule-filter-studio" onchange="loadSchedules()"><option value="">全部演出厅</option></select>
+<button class="flex items-center gap-2 px-6 py-2 bg-cyan-500 text-white rounded-xl text-sm font-medium shadow-lg shadow-cyan-500/20" onclick="openModal('schedule-modal')">
+<iconify-icon icon="solar:add-circle-bold"></iconify-icon> 新增排期
+</button>
+</div>
+</div>
+<div class="glass-card p-6 rounded-2xl">
+<div class="overflow-x-auto">
+<table class="w-full text-left">
+<thead>
+<tr class="text-slate-500 text-xs border-b border-slate-800">
+<th class="pb-3 px-4">ID</th>
+<th class="pb-3 px-4">剧目</th>
+<th class="pb-3 px-4">演出厅</th>
+<th class="pb-3 px-4">演出时间</th>
+<th class="pb-3 px-4">票价(元)</th>
+<th class="pb-3 px-4">状态</th>
+<th class="pb-3 px-4 text-right">操作</th>
+</tr>
+</thead>
+<tbody class="text-sm" id="schedule-table-body"></tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- ======================================================================== -->
+<!-- 5. 座位管理 Seat -->
+<!-- ======================================================================== -->
+<section class="page-content space-y-8" id="page-seat">
+<div class="flex justify-between items-center">
+<h3 class="text-xl font-bold text-white">座位管理</h3>
+<div class="flex items-center gap-3">
+<select class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 outline-none" id="seat-studio-select" onchange="onSeatStudioChange()"></select>
+<select class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 outline-none hidden" id="seat-schedule-select" onchange="renderSeats()"><option value="">-- 请选择排期 --</option></select>
+</div>
+</div>
+<div class="glass-card p-6 rounded-2xl">
+<div class="flex items-center gap-6 mb-6">
+<div class="flex items-center gap-2"><div class="w-4 h-4 rounded seat-available"></div><span class="text-xs text-slate-400">可用</span></div>
+<div class="flex items-center gap-2"><div class="w-4 h-4 rounded seat-sold"></div><span class="text-xs text-slate-400">已售</span></div>
+<div class="flex items-center gap-2"><div class="w-4 h-4 rounded seat-locked"></div><span class="text-xs text-slate-400">锁定中</span></div>
+</div>
+<div class="flex flex-col items-center gap-2" id="seat-grid"></div>
+</div>
+</section>
+<!-- ======================================================================== -->
+<!-- 6b. 客户评价 Review -->
+<!-- ======================================================================== -->
+<section class="page-content space-y-8" id="page-review">
+<div class="flex justify-between items-center">
+<h3 class="text-xl font-bold text-white">剧目评价总览</h3>
+<div class="text-sm text-slate-400">共 <span id="review-count">0</span> 条评价</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6" id="review-grid"></div>
+</section>
+<!-- Modal 容器：剧目评价详情 -->
+<div class="modal-overlay" id="review-detail-modal">
+<div class="modal-content max-w-lg">
+<div class="flex justify-between items-center mb-6">
+<h3 class="text-lg font-semibold text-white" id="review-detail-title">评价详情</h3>
+<button class="text-slate-500 hover:text-white" onclick="closeModal('review-detail-modal')"><iconify-icon class="text-2xl" icon="solar:close-circle-linear"></iconify-icon></button>
+</div>
+<div class="max-h-[60vh] overflow-y-auto custom-scrollbar space-y-4 pr-2" id="review-detail-list"></div>
+</div>
+</div>
+<!-- ======================================================================== -->
+<!-- 6. 票务销售与订单管理 Sale -->
+<!-- ======================================================================== -->
+<section class="page-content space-y-8" id="page-sale">
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+<div class="glass-card p-4 rounded-xl border-l-4 border-l-cyan-500 cursor-pointer transition-all hover:border-l-cyan-300 hover:bg-slate-800/50" onclick="filterSaleByStatus('')">
+<div class="text-xs text-slate-400">总订单数</div>
+<div class="text-xl font-bold text-white" id="sale-total-orders">48</div>
+</div>
+<div class="glass-card p-4 rounded-xl border-l-4 border-l-emerald-500 cursor-pointer transition-all hover:border-l-emerald-300 hover:bg-slate-800/50" onclick="filterSaleByStatus('1')">
+<div class="text-xs text-slate-400">已完成</div>
+<div class="text-xl font-bold text-emerald-400" id="sale-completed">32</div>
+</div>
+<div class="glass-card p-4 rounded-xl border-l-4 border-l-rose-500 cursor-pointer transition-all hover:border-l-rose-300 hover:bg-slate-800/50" onclick="filterSaleByStatus('0')">
+<div class="text-xs text-slate-400">已退款</div>
+<div class="text-xl font-bold text-rose-400" id="sale-refunded">10</div>
+</div>
+<div class="glass-card p-4 rounded-xl border-l-4 border-l-amber-500 cursor-pointer transition-all hover:border-l-amber-300 hover:bg-slate-800/50" onclick="filterSaleByStatus('2')">
+<div class="text-xs text-slate-400">已取消</div>
+<div class="text-xl font-bold text-amber-400" id="sale-cancelled">8</div>
+</div>
+</div>
+<div class="flex justify-between items-center mb-6">
+<h3 class="text-lg font-semibold text-white">订单列表</h3>
+<div class="flex gap-2">
+            <button class="flex items-center gap-2 px-4 py-2 bg-emerald-500 text-white rounded-xl text-sm font-medium shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition-colors" onclick="openCounterSale()">
+<iconify-icon icon="solar:cart-plus-bold"></iconify-icon> 线下购票
+</button>
+            <select class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 outline-none" id="sale-filter-status" onchange="loadSales()">
+<option value="">全部状态</option>
+<option value="1">已完成</option>
+<option value="0">已退款</option>
+<option value="2">已取消</option>
+</select>
+</div>
+</div>
+<div class="glass-card p-6 rounded-2xl">
+<div class="overflow-x-auto">
+<table class="w-full text-left">
+<thead>
+<tr class="text-slate-500 text-xs border-b border-slate-800">
+<th class="pb-3 px-4">订单号</th>
+<th class="pb-3 px-4">客户</th>
+<th class="pb-3 px-4">下单时间</th>
+<th class="pb-3 px-4">支付方式</th>
+<th class="pb-3 px-4">状态</th>
+<th class="pb-3 px-4">金额</th>
+<th class="pb-3 px-4 text-right">操作</th>
+</tr>
+</thead>
+<tbody class="text-sm" id="sale-table-body"></tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- ======================================================================== -->
+<!-- 7. 员工管理 Employee -->
+<!-- ======================================================================== -->
+<section class="page-content space-y-8" id="page-employee">
+<div class="flex justify-between items-center">
+<h3 class="text-xl font-bold text-white">员工管理</h3>
+<button class="flex items-center gap-2 px-6 py-2 bg-cyan-500 text-white rounded-xl text-sm font-medium shadow-lg shadow-cyan-500/20" onclick="openModal('employee-modal')">
+<iconify-icon icon="solar:add-circle-bold"></iconify-icon> 新增员工
+</button>
+</div>
+<div class="glass-card p-6 rounded-2xl">
+<div class="overflow-x-auto">
+<table class="w-full text-left">
+<thead>
+<tr class="text-slate-500 text-xs border-b border-slate-800">
+<th class="pb-3 px-4">工号</th>
+<th class="pb-3 px-4">姓名</th>
+<th class="pb-3 px-4">手机号</th>
+<th class="pb-3 px-4">邮箱</th>
+<th class="pb-3 px-4">角色</th>
+<th class="pb-3 px-4">状态</th>
+<th class="pb-3 px-4 text-right">操作</th>
+</tr>
+</thead>
+<tbody class="text-sm" id="employee-table-body"></tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- ======================================================================== -->
+<!-- 8. 客户管理 Customer -->
+<!-- ======================================================================== -->
+<section class="page-content space-y-8" id="page-customer">
+<div class="flex justify-between items-center">
+<h3 class="text-xl font-bold text-white">客户管理</h3>
+<div class="flex items-center bg-slate-900/80 border border-slate-700 rounded-full px-3 py-1.5 gap-2">
+<iconify-icon class="text-slate-500" icon="solar:magnifer-linear"></iconify-icon>
+<input class="bg-transparent border-none outline-none text-sm w-56 text-slate-300 placeholder:text-slate-600" id="customer-search" oninput="renderCustomers()" placeholder="按客户名/手机号搜索..." type="text"/>
+</div>
+</div>
+<div class="glass-card p-6 rounded-2xl">
+<div class="overflow-x-auto">
+<table class="w-full text-left">
+<thead>
+<tr class="text-slate-500 text-xs border-b border-slate-800">
+<th class="pb-3 px-4">客户ID</th>
+<th class="pb-3 px-4">客户名</th>
+<th class="pb-3 px-4">手机号</th>
+<th class="pb-3 px-4">邮箱</th>
+<th class="pb-3 px-4">积分</th>
+<th class="pb-3 px-4">状态</th>
+<th class="pb-3 px-4 text-right">操作</th>
+</tr>
+</thead>
+<tbody class="text-sm" id="customer-table-body"></tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- ======================================================================== -->
+<!-- 9. 验票管理 Verification -->
+<!-- ======================================================================== -->
+<section class="page-content space-y-8" id="page-verification">
+<div class="max-w-5xl mx-auto">
+<div class="glass-card p-6 rounded-2xl mb-6">
+<h3 class="text-lg font-semibold text-white mb-5">演出厅票务统计</h3>
+<div class="flex gap-4 mb-6 flex-wrap">
+<select class="bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-sm text-slate-300 outline-none focus:border-cyan-500 min-w-[200px]" id="v-studio-select" onchange="loadStudioSchedules()">
+<option value="">-- 请选择演出厅 --</option>
+</select>
+</div>
+<div id="v-summary" class="hidden">
+<div class="grid grid-cols-4 gap-4 mb-6">
+<div class="bg-slate-900/50 border border-slate-800 rounded-xl p-4 text-center">
+<div class="text-2xl font-bold text-white" id="v-total-tickets">0</div>
+<div class="text-xs text-slate-400 mt-1">总票数</div>
+</div>
+<div class="bg-slate-900/50 border border-slate-800 rounded-xl p-4 text-center">
+<div class="text-2xl font-bold text-emerald-400" id="v-sold-tickets">0</div>
+<div class="text-xs text-slate-400 mt-1">已售出</div>
+</div>
+<div class="bg-slate-900/50 border border-slate-800 rounded-xl p-4 text-center">
+<div class="text-2xl font-bold text-amber-400" id="v-available-tickets">0</div>
+<div class="text-xs text-slate-400 mt-1">待售/锁定</div>
+</div>
+<div class="bg-slate-900/50 border border-slate-800 rounded-xl p-4 text-center">
+<div class="text-2xl font-bold text-cyan-400" id="v-revenue">￥0</div>
+<div class="text-xs text-slate-400 mt-1">总营收</div>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-sm">
+<thead>
+<tr class="text-slate-400 border-b border-slate-800">
+<th class="text-left py-3 px-3">票ID</th>
+<th class="text-left py-3 px-3">剧目</th>
+<th class="text-left py-3 px-3">演出时间</th>
+<th class="text-left py-3 px-3">座位</th>
+<th class="text-left py-3 px-3">金额</th>
+<th class="text-left py-3 px-3">客户账号</th>
+<th class="text-left py-3 px-3">状态</th>
+</tr>
+</thead>
+<tbody id="v-ticket-table-body">
+<tr><td class="py-8 text-center text-slate-500" colspan="7">选择演出厅后加载数据...</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div><!-- /flex-1 overflow-y-auto -->
+</main>
+<!-- ======================================================================== -->
+<!-- Modal 容器：演出厅 -->
+<!-- ======================================================================== -->
+<div class="modal-overlay" id="studio-modal">
+<div class="modal-content">
+<div class="flex justify-between items-center mb-6">
+<h3 class="text-lg font-semibold text-white" id="studio-modal-title">新增演出厅</h3>
+<button class="text-slate-500 hover:text-white" onclick="closeModal('studio-modal')"><iconify-icon class="text-2xl" icon="solar:close-circle-linear"></iconify-icon></button>
+</div>
+<input id="studio-edit-id" type="hidden"/>
+<div class="space-y-4">
+<div><label class="block text-sm font-medium text-slate-400 mb-1">演出厅名称</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="studio-name"/><div class="field-error" id="studio-name-error">演出厅名称已存在!</div></div>
+<div class="grid grid-cols-2 gap-4">
+<div><label class="block text-sm font-medium text-slate-400 mb-1">行数</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="studio-rows" type="number"/></div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">列数</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="studio-cols" type="number"/></div>
+</div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">描述</label><textarea class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="studio-intro" rows="3"></textarea></div>
+<div class="flex justify-end gap-4 pt-4">
+<button class="px-6 py-2 border border-slate-700 text-slate-400 rounded-lg text-sm hover:bg-slate-800" onclick="closeModal('studio-modal')">取消</button>
+<button class="px-6 py-2 bg-cyan-500 text-white rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed" id="studio-save-btn" onclick="saveStudio()">保存</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Modal 容器：演出厅批量导入 -->
+<div class="modal-overlay" id="studio-batch-modal">
+<div class="modal-content" style="max-width:600px;">
+<div class="flex justify-between items-center mb-4">
+<h3 class="text-lg font-semibold text-white">批量导入演出厅</h3>
+<button class="text-slate-500 hover:text-white" onclick="closeModal('studio-batch-modal')"><iconify-icon class="text-2xl" icon="solar:close-circle-linear"></iconify-icon></button>
+</div>
+<div class="space-y-3">
+<div class="text-xs text-slate-500 leading-relaxed">
+每行一个演出厅，格式：<code class="text-cyan-400 bg-slate-800 px-1 rounded">名称,行数,列数,描述(可选)</code><br>
+示例：<br>
+<code class="text-slate-400 bg-slate-800 px-2 py-1 rounded block mt-1">一号厅,10,15,一楼大厅<br>二号厅,8,12,二楼小剧场</code>
+</div>
+<textarea class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-sm text-white outline-none focus:border-cyan-500 font-mono" id="studio-batch-input" rows="10" placeholder="一号厅,10,15,一楼大厅&#10;二号厅,8,12,二楼小剧场"></textarea>
+<div id="studio-batch-result" class="text-xs space-y-1"></div>
+<div class="flex justify-end gap-3 pt-2">
+<button class="px-5 py-2 border border-slate-700 text-slate-400 rounded-lg text-sm hover:bg-slate-800" onclick="closeModal('studio-batch-modal')">取消</button>
+<button class="px-5 py-2 bg-emerald-500 text-white rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed" id="studio-batch-btn" onclick="batchImportStudio()">开始导入</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Modal 容器：剧目 -->
+<div class="modal-overlay" id="play-modal">
+<div class="modal-content">
+<div class="flex justify-between items-center mb-6">
+<h3 class="text-lg font-semibold text-white" id="play-modal-title">新增剧目</h3>
+<button class="text-slate-500 hover:text-white" onclick="closeModal('play-modal')"><iconify-icon class="text-2xl" icon="solar:close-circle-linear"></iconify-icon></button>
+</div>
+<input id="play-edit-id" type="hidden"/>
+<div class="space-y-4">
+<div><label class="block text-sm font-medium text-slate-400 mb-1">剧目名称</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-name"/></div>
+<div class="grid grid-cols-2 gap-4">
+<div><label class="block text-sm font-medium text-slate-400 mb-1">类型</label><select class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-type"><option>话剧</option><option>音乐剧</option><option>歌剧</option><option>舞剧</option><option>戏曲</option><option>儿童剧</option><option>音乐会</option><option>影视</option></select></div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">语言</label><select class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-language"><option>中文</option><option>英文</option><option>中英双语</option><option>其他</option></select></div>
+</div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">简介</label><textarea class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-intro" rows="3"></textarea></div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">海报图片链接</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-poster" placeholder="https://example.com/poster.jpg"/></div>
+<div class="grid grid-cols-3 gap-4">
+<div><label class="block text-sm font-medium text-slate-400 mb-1">时长(分钟)</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-duration" type="number"/></div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">票价(元)</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-price" step="0.01" type="number"/></div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">状态</label><label class="flex items-center gap-2 mt-2 cursor-pointer"><div class="relative w-10 h-5 rounded-full bg-cyan-500" id="play-status-toggle" onclick=""><div class="absolute left-5 top-0.5 w-4 h-4 bg-white rounded-full transition-all" id="play-status-thumb"></div></div><span class="text-xs text-cyan-400 font-medium" id="play-status-label">上架</span><input id="play-status" type="hidden" value="1"/></label></div>
+</div>
+<div class="flex justify-end gap-4 pt-4">
+<button class="px-6 py-2 border border-slate-700 text-slate-400 rounded-lg text-sm hover:bg-slate-800" onclick="closeModal('play-modal')">取消</button>
+<button class="px-6 py-2 bg-cyan-500 text-white rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed" id="play-save-btn" onclick="savePlay()">保存</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Modal 容器：剧目批量导入 -->
+<div class="modal-overlay" id="play-batch-modal">
+<div class="modal-content" style="max-width:640px;">
+<div class="flex justify-between items-center mb-4">
+<h3 class="text-lg font-semibold text-white">批量导入剧目</h3>
+<button class="text-slate-500 hover:text-white" onclick="closeModal('play-batch-modal')"><iconify-icon class="text-2xl" icon="solar:close-circle-linear"></iconify-icon></button>
+</div>
+<div class="space-y-3">
+<div class="text-xs text-slate-500 leading-relaxed">
+每行一个剧目，格式：<code class="text-cyan-400 bg-slate-800 px-1 rounded">名称,类型,语言,时长(分钟),票价(元),简介(可选),海报链接(可选)</code><br>
+类型可选：话剧/音乐剧/歌剧/舞剧/戏曲/儿童剧/音乐会/影视 &nbsp; 语言可选：中文/英文/中英双语/其他<br>
+示例：<br>
+<code class="text-slate-400 bg-slate-800 px-2 py-1 rounded block mt-1">哈姆雷特,话剧,中文,150,280,莎士比亚经典悲剧<br>猫,音乐剧,英文,120,380,安德鲁·韦伯经典</code>
+</div>
+<textarea class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-sm text-white outline-none focus:border-cyan-500 font-mono" id="play-batch-input" rows="10" placeholder="哈姆雷特,话剧,中文,150,280,莎士比亚经典悲剧"></textarea>
+<div id="play-batch-result" class="text-xs space-y-1"></div>
+<div class="flex justify-end gap-3 pt-2">
+<button class="px-5 py-2 border border-slate-700 text-slate-400 rounded-lg text-sm hover:bg-slate-800" onclick="closeModal('play-batch-modal')">取消</button>
+<button class="px-5 py-2 bg-emerald-500 text-white rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed" id="play-batch-btn" onclick="batchImportPlay()">开始导入</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Modal 容器：演出计划 -->
+<div class="modal-overlay" id="schedule-modal">
+<div class="modal-content">
+<div class="flex justify-between items-center mb-6">
+<h3 class="text-lg font-semibold text-white" id="schedule-modal-title">新增演出计划</h3>
+<button class="text-slate-500 hover:text-white" onclick="closeModal('schedule-modal')"><iconify-icon class="text-2xl" icon="solar:close-circle-linear"></iconify-icon></button>
+</div>
+<input id="schedule-edit-id" type="hidden"/>
+<div class="space-y-4">
+<div><label class="block text-sm font-medium text-slate-400 mb-1">选择剧目</label><select class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="schedule-play"></select></div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">选择演出厅</label><select class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="schedule-studio"></select></div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">演出时间</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="schedule-time" type="datetime-local" onclick="if (this.showPicker) this.showPicker()"/></div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">票价(元)</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="schedule-price" step="0.01" type="number"/></div>
+<div class="flex justify-end gap-4 pt-4">
+<button class="px-6 py-2 border border-slate-700 text-slate-400 rounded-lg text-sm hover:bg-slate-800" onclick="closeModal('schedule-modal')">取消</button>
+<button class="px-6 py-2 bg-cyan-500 text-white rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed" id="schedule-save-btn" onclick="saveSchedule()">保存</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Modal 容器：员工 -->
+<div class="modal-overlay" id="employee-modal">
+<div class="modal-content">
+<div class="flex justify-between items-center mb-6">
+<h3 class="text-lg font-semibold text-white" id="employee-modal-title">新增员工</h3>
+<button class="text-slate-500 hover:text-white" onclick="closeModal('employee-modal')"><iconify-icon class="text-2xl" icon="solar:close-circle-linear"></iconify-icon></button>
+</div>
+<input id="employee-edit-id" type="hidden"/>
+<div class="space-y-4">
+<div><label class="block text-sm font-medium text-slate-400 mb-1">工号</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="employee-eid"/></div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">姓名</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="employee-name"/></div>
+<div class="grid grid-cols-2 gap-4">
+<div><label class="block text-sm font-medium text-slate-400 mb-1">手机号</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="employee-phone"/></div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">邮箱</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="employee-email"/></div>
+</div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">密码</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="employee-password" type="password"/></div>
+<div class="grid grid-cols-2 gap-4">
+<div><label class="block text-sm font-medium text-slate-400 mb-1">角色</label><select class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none" id="employee-type"><option value="0">普通</option><option value="1">管理员</option></select></div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">状态</label><select class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none" id="employee-status"><option value="1">启用</option><option value="0">禁用</option></select></div>
+</div>
+<div class="flex justify-end gap-4 pt-4">
+<button class="px-6 py-2 border border-slate-700 text-slate-400 rounded-lg text-sm hover:bg-slate-800" onclick="closeModal('employee-modal')">取消</button>
+<button class="px-6 py-2 bg-cyan-500 text-white rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed" id="employee-save-btn" onclick="saveEmployee()">保存</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Modal 容器：订-单详情 -->
+<div class="modal-overlay" id="sale-detail-modal">
+<div class="modal-content max-w-2xl">
+<div class="flex justify-between items-center mb-6">
+<h3 class="text-lg font-semibold text-white">订单详情</h3>
+<button class="text-slate-500 hover:text-white" onclick="closeModal('sale-detail-modal')"><iconify-icon class="text-2xl" icon="solar:close-circle-linear"></iconify-icon></button>
+</div>
+<div id="sale-detail-content"></div>
+</div>
+</div>
+<!-- Modal 容器：客户详情 -->
+<div class="modal-overlay" id="customer-detail-modal">
+<div class="modal-content max-w-2xl">
+<div class="flex justify-between items-center mb-6">
+<h3 class="text-lg font-semibold text-white">客户详情</h3>
+<button class="text-slate-500 hover:text-white" onclick="closeModal('customer-detail-modal')"><iconify-icon class="text-2xl" icon="solar:close-circle-linear"></iconify-icon></button>
+</div>
+<div id="customer-detail-content"></div>
+</div>
+</div>
+<!-- Modal 容器：个人信息 -->
+<div class="modal-overlay" id="profile-modal">
+<div class="modal-content max-w-lg">
+<div class="flex justify-between items-center mb-6">
+<h3 class="text-lg font-semibold text-white">个人信息</h3>
+<button class="text-slate-500 hover:text-white" onclick="closeModal('profile-modal')"><iconify-icon class="text-2xl" icon="solar:close-circle-linear"></iconify-icon></button>
+</div>
+<div class="space-y-4" id="profile-content"></div>
+</div>
+</div>
+<!-- ======================================================================== -->
+<!-- Dashboard 详情弹窗 -->
+<!-- ======================================================================== -->
+<div class="modal-overlay" id="dash-detail-modal" onclick="if(event.target===this)closeModal('dash-detail-modal')">
+<div class="modal-content max-w-2xl" style="max-height:85vh;">
+<div class="flex justify-between items-center mb-5">
+<h3 class="text-lg font-semibold text-white flex items-center gap-2" id="dashDetailTitle"><iconify-icon icon="solar:info-circle-bold-duotone"></iconify-icon> 详情</h3>
+<button class="text-slate-500 hover:text-white" onclick="closeModal('dash-detail-modal')"><iconify-icon class="text-2xl" icon="solar:close-circle-linear"></iconify-icon></button>
+</div>
+<div id="dashDetailBody" class="overflow-y-auto custom-scrollbar max-h-[70vh] space-y-3"></div>
+</div>
+</div>
+<!-- ======================================================================== -->
+<!-- 线下购票弹窗 Counter Sale -->
+<!-- ======================================================================== -->
+<div class="modal-overlay" id="counter-sale-modal" onclick="if(event.target===this)closeCounterSale()">
+<div class="modal-content" style="max-width:800px;">
+<div class="flex justify-between items-center mb-4">
+<h3 class="text-lg font-semibold text-white">线下购票</h3>
+<button class="text-slate-500 hover:text-white" onclick="closeCounterSale()"><iconify-icon class="text-2xl" icon="solar:close-circle-linear"></iconify-icon></button>
+</div>
+<div class="step-indicator" id="counterSteps">
+<div class="step-dot active" data-step="0">① 选择客户</div>
+<div class="step-dot" data-step="1">② 选择场次</div>
+<div class="step-dot" data-step="2">③ 选择座位</div>
+<div class="step-dot" data-step="3">④ 确认结算</div>
+</div>
+<!-- Step 0: Select Customer -->
+<div class="wizard-step active" id="csStep0">
+<p class="text-sm text-slate-400 mb-4">搜索并选择购票客户：</p>
+<div class="flex gap-2 mb-4">
+<div class="flex-1 relative">
+<iconify-icon class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" icon="solar:magnifer-linear"></iconify-icon>
+<input class="w-full bg-slate-900 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-sm text-slate-300 outline-none focus:border-cyan-500" id="csCustomerSearch" oninput="csSearchCustomer()" placeholder="按客户名/手机号搜索..." type="text"/>
+</div>
+<button class="flex items-center gap-1 px-4 py-2 bg-cyan-500 text-white rounded-lg text-sm font-medium hover:bg-cyan-400 transition-colors" onclick="csShowNewCustomerForm()"><iconify-icon icon="solar:add-circle-bold"></iconify-icon> 新客户</button>
+</div>
+<div id="csCustomerList" class="max-h-60 overflow-y-auto custom-scrollbar"></div>
+<div id="csNewCustomerForm" style="display:none;" class="p-4 bg-slate-900/50 rounded-xl border border-slate-700 mb-4">
+<h4 class="text-sm font-medium text-slate-300 mb-3">新建客户</h4>
+<div class="grid grid-cols-2 gap-3">
+<div><label class="text-xs text-slate-400 block mb-1">姓名 *</label><input class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-cyan-500" id="csNewName" placeholder="请输入姓名"/></div>
+<div><label class="text-xs text-slate-400 block mb-1">手机号 *</label><input class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-cyan-500" id="csNewPhone" placeholder="请输入手机号"/></div>
+<div><label class="text-xs text-slate-400 block mb-1">密码</label><input class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-cyan-500" id="csNewPwd" type="password" placeholder="默认123456"/></div>
+<div><label class="text-xs text-slate-400 block mb-1">邮箱</label><input class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-cyan-500" id="csNewEmail" placeholder="选填"/></div>
+</div>
+<div class="flex gap-2 mt-3 justify-end">
+<button class="px-3 py-1.5 text-xs text-slate-400 hover:text-white" onclick="document.getElementById('csNewCustomerForm').style.display='none'">取消</button>
+<button class="px-4 py-1.5 bg-cyan-500 text-white rounded-lg text-sm font-medium hover:bg-cyan-400 transition-colors" onclick="csCreateCustomer()">创建并选择</button>
+</div>
+</div>
+<div class="flex justify-end mt-4">
+<button class="px-6 py-2 bg-slate-700 text-slate-300 rounded-lg text-sm font-medium hover:bg-slate-600 transition-colors" disabled id="csNextBtn0" onclick="csGoStep(1)">请先选择客户 →</button>
+</div>
+</div>
+<!-- Step 1: Select Play & Schedule -->
+<div class="wizard-step" id="csStep1">
+<p class="text-sm text-slate-400 mb-3">选择剧目：</p>
+<div class="flex flex-wrap gap-2 mb-4" id="csPlayList"></div>
+<p class="text-sm text-slate-400 mb-3">选择场次：</p>
+<div id="csScheduleList" class="max-h-48 overflow-y-auto custom-scrollbar"><p class="text-xs text-slate-500">请先选择剧目</p></div>
+<div class="flex justify-between mt-4">
+<button class="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg text-sm hover:bg-slate-600 transition-colors" onclick="csGoStep(0)">← 上一步</button>
+<button class="px-6 py-2 bg-slate-700 text-slate-300 rounded-lg text-sm font-medium hover:bg-slate-600 transition-colors" disabled id="csNextBtn1" onclick="csGoStep(2)">请先选择场次 →</button>
+</div>
+</div>
+<!-- Step 2: Select Seats -->
+<div class="wizard-step" id="csStep2">
+<div class="flex items-center gap-4 mb-3 text-sm text-slate-400">
+<span>🎬 <strong id="csS2Play" class="text-white">--</strong></span>
+<span>🏛 <strong id="csS2Studio" class="text-white">--</strong></span>
+<span>📅 <strong id="csS2Time" class="text-white">--</strong></span>
+</div>
+<div class="text-center text-xs text-slate-600 mb-3">—— 舞 台 ——</div>
+<div id="csSeatMap" class="flex flex-col items-center gap-1 mb-3"></div>
+<div class="flex gap-4 mb-3 justify-center">
+<div class="seat-legend-item"><div class="seat" style="background:#065f46;border:1px solid #10b981;"></div>可选</div>
+<div class="seat-legend-item"><div class="seat" style="background:#0e7490;border:1px solid #22d3ee;"></div>已选</div>
+<div class="seat-legend-item"><div class="seat" style="background:#1e293b;border:1px solid #475569;"></div>已占用</div>
+<div class="seat-legend-item"><div class="seat" style="background:#7f1d1d;border:1px solid #ef4444;"></div>已售</div>
+</div>
+<div class="text-sm text-slate-300 mb-2">已选 <strong id="csSeatCount" class="text-cyan-400">0</strong> 座</div>
+<div class="flex justify-between mt-4">
+<button class="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg text-sm hover:bg-slate-600 transition-colors" onclick="csGoStep(1)">← 上一步</button>
+<button class="px-6 py-2 bg-cyan-500 text-white rounded-lg text-sm font-medium shadow-lg shadow-cyan-500/20 hover:bg-cyan-400 transition-colors" onclick="csGoStep(3)" id="csNextBtn2">确认选座 →</button>
+</div>
+</div>
+<!-- Step 3: Confirm & Complete -->
+<div class="wizard-step" id="csStep3">
+<div class="bg-slate-900/50 rounded-xl border border-slate-700 p-4 mb-4">
+<h4 class="text-sm font-semibold text-white mb-3">订单确认</h4>
+<div class="grid grid-cols-2 gap-3 text-sm">
+<div><span class="text-slate-400">客户：</span><span class="text-white" id="csS3Customer">--</span></div>
+<div><span class="text-slate-400">收银员：</span><span class="text-white" id="csS3Employee">--</span></div>
+<div><span class="text-slate-400">剧目：</span><span class="text-white" id="csS3Play">--</span></div>
+<div><span class="text-slate-400">场次：</span><span class="text-white" id="csS3Time">--</span></div>
+<div><span class="text-slate-400">座位：</span><span class="text-white" id="csS3Seats">--</span></div>
+<div><span class="text-slate-400">票数：</span><span class="text-white" id="csS3Count">0 张</span></div>
+</div>
+<div class="mt-3 pt-3 border-t border-slate-700 flex justify-between items-center">
+<span class="text-base font-bold text-white">合计：<span id="csS3Total" class="text-amber-400 text-xl">￥0.00</span></span>
+<span class="text-xs text-slate-500">线下支付</span>
+</div>
+</div>
+<div class="flex justify-between">
+<button class="px-4 py-2 bg-slate-700 text-slate-300 rounded-lg text-sm hover:bg-slate-600 transition-colors" onclick="csGoStep(2)">← 上一步</button>
+<button class="px-8 py-3 bg-emerald-500 text-white rounded-xl text-base font-bold shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition-colors" onclick="csConfirmSale()" id="csConfirmBtn">✅ 确认购票</button>
+</div>
+</div>
+</div>
+</div>
+<!-- ======================================================================== -->
+<!-- JavaScript -->
+<!-- ======================================================================== -->
+<script>
+// ======================== Auth ========================
+const employee = JSON.parse(sessionStorage.getItem('employee') || '{}');
+const adminNameText = employee.name || '管理员';
+document.getElementById('adminName').textContent = adminNameText;
+document.getElementById('adminAvatar').textContent = adminNameText.charAt(0);
+
+if (!employee.id) {
+    window.location.href = 'login.html';
+}
+
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+    await api.employee.logout();
+    sessionStorage.removeItem('employee');
+    window.location.href = '../customer/login.html';
+});
+
+// ======================== User Dropdown ========================
+const userToggle = document.getElementById('userDropdownToggle');
+const userDropdown = document.getElementById('userDropdown');
+userToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    userDropdown.classList.toggle('hidden');
+});
+document.addEventListener('click', () => userDropdown.classList.add('hidden'));
+document.getElementById('dropdownLogout').addEventListener('click', async () => {
+    await api.employee.logout();
+    sessionStorage.removeItem('employee');
+    window.location.href = '../customer/login.html';
+});
+document.getElementById('dropdownName').textContent = adminNameText;
+document.getElementById('dropdownProfile').addEventListener('click', showProfile);
+
+function showProfile() {
+    const emp = JSON.parse(sessionStorage.getItem('employee') || '{}');
+    const roleText = emp.roleId === 1 ? '管理员' : '普通员工';
+    const statusText = emp.status === 1 ? '启用' : '禁用';
+    const html = `<div class="grid grid-cols-2 gap-4 text-sm">
+        <div><span class="text-slate-400">工号：</span><span class="text-white">${emp.jobId || '-'}</span></div>
+        <div><span class="text-slate-400">姓名：</span><span class="text-white">${emp.name || '-'}</span></div>
+        <div><span class="text-slate-400">手机号：</span><span class="text-white">${emp.phone || '-'}</span></div>
+        <div><span class="text-slate-400">邮箱：</span><span class="text-white">${emp.email || '-'}</span></div>
+        <div><span class="text-slate-400">角色：</span><span class="text-white">${roleText}</span></div>
+        <div><span class="text-slate-400">状态：</span><span class="text-white">${statusText}</span></div>
+    </div>`;
+    document.getElementById('profile-content').innerHTML = html;
+    closeModal('profile-modal'); // ensure clean state
+    openModal('profile-modal');
+    userDropdown.classList.add('hidden');
+}
+
+// ======================== Helper Functions ========================
+function formatDate(d) {
+    if (!d) return '-';
+    const dt = new Date(d);
+    return isNaN(dt.getTime()) ? d : dt.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+function scheduleStatusText(s) { return { 1: '待售票', 2: '售票中', 3: '已开演', 4: '已结束' }[s] || '未知'; }
+function scheduleStatusColor(s) { return s === 1 ? 'bg-slate-800 text-slate-400' : s === 2 ? 'bg-emerald-500/10 text-emerald-400' : s === 3 ? 'bg-indigo-500/10 text-indigo-400' : 'bg-amber-500/10 text-amber-400'; }
+function saleStatusText(s) { return s === 1 ? '已完成' : s === 0 ? '已退款' : '已取消'; }
+function saleStatusColor(s) { return s === 1 ? 'text-emerald-400' : s === 0 ? 'text-rose-400' : 'text-amber-400'; }
+function ticketStatusText(s) { return { 1: '待售', 2: '已锁定', 3: '已售出', 4: '已退票' }[s] || '未知'; }
+
+// ======================== Modal ========================
+function openModal(id) {
+    document.getElementById(id).classList.add('open');
+    document.querySelectorAll('#' + id + ' .input-error').forEach(el => el.classList.remove('input-error'));
+    document.querySelectorAll('#' + id + ' .field-error').forEach(el => el.style.display = 'none');
+    if (id === 'schedule-modal') {
+        const now = new Date();
+        const min = now.toISOString().slice(0, 16);
+        const max = new Date(now.getTime() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16);
+        const input = document.getElementById('schedule-time');
+        input.min = min;
+        input.max = max;
+        input.value = '';
+    }
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(el => {
+    el.addEventListener('click', function(e) { if (e.target === this) this.classList.remove('open'); });
+});
+document.getElementById('studio-name').addEventListener('input', function() {
+    this.classList.remove('input-error');
+    document.getElementById('studio-name-error').style.display = 'none';
+});
+
+// ======================== Page Switching ========================
+function switchPage(pageId, el) {
+    document.querySelectorAll('.page-content').forEach(p => p.classList.remove('active'));
+    const target = document.getElementById('page-' + pageId);
+    if (target) target.classList.add('active');
+    document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+    if (el) el.classList.add('active');
+    const titles = {
+        dashboard: '运营总览', studio: '演出厅管理', play: '剧目管理',
+        schedule: '演出计划管理', seat: '座位管理', review: '客户评价', sale: '票务销售与订单',
+        employee: '员工管理', customer: '客户管理', verification: '票务管理'
+    };
+    document.getElementById('page-title').innerText = titles[pageId] || '管理后台';
+    if (pageId === 'dashboard') { loadDashboard(); initDashboardCharts(); }
+    if (pageId === 'studio') loadStudios();
+    if (pageId === 'play') loadPlays();
+    if (pageId === 'schedule') { loadScheduleFilters(); loadSchedules(); }
+    if (pageId === 'seat') loadStudioSelect();
+    if (pageId === 'review') loadReviews();
+    if (pageId === 'sale') loadSales();
+    if (pageId === 'employee') loadEmployees();
+    if (pageId === 'customer') loadCustomers();
+    if (pageId === 'verification') loadStudioVerification();
+}
+
+// ======================== Sidebar Collapse ========================
+document.getElementById('toggle-sidebar').addEventListener('click', () => {
+    const sidebar = document.getElementById('sidebar');
+    const logoText = document.getElementById('logo-text');
+    const toggleText = document.getElementById('toggle-text');
+    sidebar.classList.toggle('w-20');
+    sidebar.classList.toggle('w-64');
+    toggleText.classList.toggle('hidden');
+    logoText.classList.toggle('hidden');
+    document.querySelectorAll('.sidebar-item span').forEach(s => s.classList.toggle('hidden'));
+    document.querySelectorAll('.sidebar-item').forEach(i => i.classList.toggle('justify-center'));
+});
+
+// ======================== Studio CRUD ========================
+async function loadStudios() {
+    const res = await api.studio.list();
+    const tbody = document.getElementById('studio-table-body');
+    if (res.data) {
+        tbody.innerHTML = res.data.map(s => `<tr class="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+            <td class="py-3 px-4 text-slate-400">${s.id}</td>
+            <td class="py-3 px-4 font-medium text-slate-200">${s.name}</td>
+            <td class="py-3 px-4 text-slate-300">${s.rowCount}行 x ${s.colCount}列</td>
+            <td class="py-3 px-4 text-slate-300">${s.rowCount * s.colCount}</td>
+            <td class="py-3 px-4 text-slate-400 max-w-[200px] truncate">${s.introduction || '-'}</td>
+            <td class="py-3 px-4 text-right">
+                <button class="text-cyan-400 hover:underline mr-2" onclick="editStudio(${s.id})">编辑</button>
+                <button class="text-rose-400 hover:underline" onclick="deleteStudio(${s.id})">删除</button>
+            </td>
+        </tr>`).join('');
+    }
+}
+async function saveStudio() {
+    const btn = document.getElementById('studio-save-btn');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = '保存中...';
+    try {
+        const id = document.getElementById('studio-edit-id').value;
+        const name = document.getElementById('studio-name').value.trim();
+        const rowCount = parseInt(document.getElementById('studio-rows').value);
+        const colCount = parseInt(document.getElementById('studio-cols').value);
+        const introduction = document.getElementById('studio-intro').value.trim();
+        const nameInput = document.getElementById('studio-name');
+        nameInput.classList.remove('input-error');
+        if (!name || !rowCount || !colCount) { alert('请填写完整信息'); return; }
+        const data = { name, rowCount, colCount, introduction };
+        let res;
+        if (id) {
+            res = await api.studio.update({ id, ...data });
+        } else {
+            res = await api.studio.add(data);
+        }
+        if (res.resCode === 10000) {
+            closeModal('studio-modal');
+            loadStudios();
+        } else {
+            if (res.resMsg && res.resMsg.includes('已存在')) {
+                nameInput.classList.add('input-error');
+                document.getElementById('studio-name-error').style.display = 'block';
+            } else {
+                alert(res.resMsg || '操作失败');
+            }
+        }
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '保存';
+    }
+}
+async function editStudio(id) {
+    const res = await api.studio.get(id);
+    const s = res.data;
+    if (!s) return;
+    document.getElementById('studio-edit-id').value = s.id;
+    document.getElementById('studio-name').value = s.name;
+    document.getElementById('studio-rows').value = s.rowCount;
+    document.getElementById('studio-cols').value = s.colCount;
+    document.getElementById('studio-intro').value = s.introduction || '';
+    document.getElementById('studio-modal-title').innerText = '编辑演出厅';
+    openModal('studio-modal');
+}
+async function deleteStudio(id) {
+    if (!confirm('确定删除该演出厅？')) return;
+    const res = await api.studio.delete(id);
+    alert(res.resMsg || '删除成功');
+    loadStudios();
+}
+
+async function batchImportStudio() {
+    const btn = document.getElementById('studio-batch-btn');
+    if (btn.disabled) return;
+    const input = document.getElementById('studio-batch-input').value.trim();
+    if (!input) { alert('请输入演出厅数据'); return; }
+    const lines = input.split('\n').filter(l => l.trim());
+    const resultEl = document.getElementById('studio-batch-result');
+    resultEl.innerHTML = '';
+    btn.disabled = true;
+    btn.textContent = '导入中...';
+    let success = 0, fail = 0;
+    for (let i = 0; i < lines.length; i++) {
+        const parts = lines[i].split(/[,，\t]/).map(s => s.trim());
+        if (parts.length < 3) {
+            const row = document.createElement('div');
+            row.className = 'text-rose-400';
+            row.textContent = `第${i + 1}行: 格式错误，跳过`;
+            resultEl.appendChild(row);
+            fail++;
+            continue;
+        }
+        const [name, rowCount, colCount, ...introParts] = parts;
+        const introduction = introParts.join(',').trim();
+        if (!name || !rowCount || !colCount || isNaN(rowCount) || isNaN(colCount)) {
+            const row = document.createElement('div');
+            row.className = 'text-rose-400';
+            row.textContent = `第${i + 1}行: 数据无效，跳过`;
+            resultEl.appendChild(row);
+            fail++;
+            continue;
+        }
+        try {
+            const res = await api.studio.add({ name, rowCount: parseInt(rowCount), colCount: parseInt(colCount), introduction });
+            if (res.resCode === 10000) {
+                const row = document.createElement('div');
+                row.className = 'text-emerald-400';
+                row.textContent = `第${i + 1}行: ${name} 导入成功`;
+                resultEl.appendChild(row);
+                success++;
+            } else {
+                const row = document.createElement('div');
+                row.className = 'text-rose-400';
+                row.textContent = `第${i + 1}行: ${name} 导入失败 - ${res.resMsg || '未知错误'}`;
+                resultEl.appendChild(row);
+                fail++;
+            }
+        } catch (e) {
+            const row = document.createElement('div');
+            row.className = 'text-rose-400';
+            row.textContent = `第${i + 1}行: ${name} 导入异常 - ${e.message}`;
+            resultEl.appendChild(row);
+            fail++;
+        }
+    }
+    const summary = document.createElement('div');
+    summary.className = 'text-slate-300 font-medium pt-1 border-t border-slate-700';
+    summary.textContent = `导入完成: 成功 ${success} 条, 失败 ${fail} 条`;
+    resultEl.appendChild(summary);
+    btn.disabled = false;
+    btn.textContent = '开始导入';
+    loadStudios();
+}
+// ======================== Play CRUD ========================
+let _allPlays = [];
+let _playFilterStatus = '';
+
+async function loadPlays() {
+    const res = await api.play.list();
+    if (res.data) {
+        _allPlays = res.data;
+        renderPlayCards();
+    }
+}
+
+function setPlayTab(el) {
+    document.querySelectorAll('#play-status-tabs button').forEach(b => {
+        b.classList.remove('bg-cyan-500/20', 'text-cyan-400');
+        b.classList.add('text-slate-400');
+    });
+    el.classList.add('bg-cyan-500/20', 'text-cyan-400');
+    el.classList.remove('text-slate-400');
+    _playFilterStatus = el.getAttribute('data-status');
+    renderPlayCards();
+}
+
+function renderPlayCards() {
+    const search = (document.getElementById('play-search').value || '').toLowerCase();
+    const typeFilter = document.getElementById('play-type-filter').value;
+    let filtered = _allPlays.filter(p => {
+        if (search && !p.name.toLowerCase().includes(search)) return false;
+        if (typeFilter && p.type !== typeFilter) return false;
+        if (_playFilterStatus !== '' && String(p.status) !== _playFilterStatus) return false;
+        return true;
+    });
+    const grid = document.getElementById('play-card-grid');
+    if (filtered.length === 0) {
+        grid.innerHTML = '<div class="text-center py-12 text-slate-500">暂无匹配剧目</div>';
+        return;
+    }
+    grid.innerHTML = filtered.map((p, idx) => {
+        const typeIcon = p.type === '话剧' ? '🎭' : p.type === '舞剧' ? '💃' : p.type === '歌剧' ? '🎵' : p.type === '音乐会' ? '🎻' : p.type === '影视' ? '🎬' : '📽️';
+        return `
+        <div class="glass-card rounded-2xl flex items-center gap-5 px-6 py-4 hover:border-cyan-500/30 transition-all duration-200" style="animation:fadeIn 0.3s ease-out ${idx * 0.04}s both;">
+            ${p.poster ? `<div class="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0"><img src="${p.poster}" onerror="this.parentElement.innerHTML='<div class=\\\'w-14 h-14 rounded-xl bg-slate-800 flex items-center justify-center text-2xl\\'>${typeIcon}</div>'" style="width:100%;height:100%;object-fit:cover;"></div>` : `<div class="w-14 h-14 rounded-xl bg-slate-800 flex items-center justify-center text-2xl flex-shrink-0">${typeIcon}</div>`}
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-3 mb-1">
+                    <h4 class="text-base font-semibold text-white truncate">${p.name}</h4>
+                    <span class="px-2 py-0.5 rounded text-xs font-medium ${p.status === 1 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-800 text-slate-500'}">${p.status === 1 ? '已上架' : '已下架'}</span>
+                </div>
+                <div class="flex items-center gap-4 text-xs text-slate-500">
+                    <span>${typeIcon} ${p.type || '-'}</span>
+                    <span>🌐 ${p.language || '-'}</span>
+                    <span>⏱ ${p.duration || '-'}分钟</span>
+                    <span class="text-rose-400 font-semibold">¥${p.price || 0}</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <button class="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500/20 transition-colors" onclick="editPlay(${p.id})">编辑</button>
+                <button class="px-3 py-1.5 rounded-lg text-xs font-medium ${p.status === 1 ? 'bg-amber-500/10 text-amber-400 hover:bg-amber-500/20' : 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'} transition-colors" onclick="togglePlayStatus(${p.id})">${p.status === 1 ? '下架' : '上架'}</button>
+                <button class="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-colors" onclick="deletePlay(${p.id})">删除</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+async function savePlay() {
+    const btn = document.getElementById('play-save-btn');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = '保存中...';
+    try {
+        const id = document.getElementById('play-edit-id').value;
+        const name = document.getElementById('play-name').value.trim();
+        const type = document.getElementById('play-type').value;
+        const language = document.getElementById('play-language').value;
+        const introduction = document.getElementById('play-intro').value.trim();
+        const poster = document.getElementById('play-poster').value.trim();
+        const duration = parseInt(document.getElementById('play-duration').value);
+        const price = parseFloat(document.getElementById('play-price').value);
+        const status = parseInt(document.getElementById('play-status').value);
+        if (!name || !duration || !price) { alert('请填写完整信息'); return; }
+        const data = { name, type, language, introduction, poster, duration, price, status };
+        let res;
+        if (id) {
+            res = await api.play.update({ id, ...data });
+        } else {
+            res = await api.play.add(data);
+        }
+        alert(res.resMsg || '操作成功');
+        if (res.resCode === 10000) {
+            closeModal('play-modal');
+            loadPlays();
+        }
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '保存';
+    }
+}
+async function editPlay(id) {
+    const res = await api.play.get(id);
+    const p = res.data;
+    if (!p) return;
+    document.getElementById('play-edit-id').value = p.id;
+    document.getElementById('play-name').value = p.name;
+    document.getElementById('play-type').value = p.type || '话剧';
+    document.getElementById('play-language').value = p.language || '中文';
+    document.getElementById('play-intro').value = p.introduction || '';
+    document.getElementById('play-poster').value = p.poster || '';
+    document.getElementById('play-duration').value = p.duration;
+    document.getElementById('play-price').value = p.price;
+    document.getElementById('play-status').value = p.status;
+    updatePlayStatusUI(p.status);
+    document.getElementById('play-modal-title').innerText = '编辑剧目';
+    openModal('play-modal');
+}
+function updatePlayStatusUI(val) {
+    const thumb = document.getElementById('play-status-thumb');
+    const label = document.getElementById('play-status-label');
+    const toggle = document.getElementById('play-status-toggle');
+    if (val === 1) {
+        thumb.className = 'absolute right-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-all';
+        label.innerText = '上架';
+        toggle.className = 'relative w-10 h-5 rounded-full bg-cyan-500 cursor-pointer';
+        document.getElementById('play-status').value = '1';
+    } else {
+        thumb.className = 'absolute left-0.5 top-0.5 w-4 h-4 bg-slate-400 rounded-full transition-all';
+        label.innerText = '下架';
+        toggle.className = 'relative w-10 h-5 rounded-full bg-slate-700 cursor-pointer';
+        document.getElementById('play-status').value = '0';
+    }
+}
+document.getElementById('play-status-toggle').addEventListener('click', function() {
+    const cur = parseInt(document.getElementById('play-status').value);
+    updatePlayStatusUI(cur === 1 ? 0 : 1);
+});
+async function togglePlayStatus(id) {
+    const res = await api.play.get(id);
+    const p = res.data;
+    if (!p) return;
+    const newStatus = p.status === 1 ? 0 : 1;
+    await api.play.update({ id, status: newStatus, name: p.name, type: p.type, language: p.language, duration: p.duration, price: p.price, introduction: p.introduction });
+    loadPlays();
+}
+async function deletePlay(id) {
+    if (!confirm('确定删除该剧目？')) return;
+    const res = await api.play.delete(id);
+    alert(res.resMsg || '删除成功');
+    loadPlays();
+}
+
+async function batchImportPlay() {
+    const btn = document.getElementById('play-batch-btn');
+    if (btn.disabled) return;
+    const input = document.getElementById('play-batch-input').value.trim();
+    if (!input) { alert('请输入剧目数据'); return; }
+    const lines = input.split('\n').filter(l => l.trim());
+    const resultEl = document.getElementById('play-batch-result');
+    resultEl.innerHTML = '';
+    btn.disabled = true;
+    btn.textContent = '导入中...';
+    let success = 0, fail = 0;
+    for (let i = 0; i < lines.length; i++) {
+        const parts = lines[i].split(/[,，\t]/).map(s => s.trim());
+        if (parts.length < 5) {
+            const row = document.createElement('div');
+            row.className = 'text-rose-400';
+            row.textContent = `第${i + 1}行: 字段不足(需要名称,类型,语言,时长,票价)，跳过`;
+            resultEl.appendChild(row);
+            fail++;
+            continue;
+        }
+        const [name, type, language, durationStr, priceStr, ...rest] = parts;
+        const introduction = rest[0] || '';
+        const poster = rest[1] || '';
+        const duration = parseInt(durationStr);
+        const price = parseFloat(priceStr);
+        if (!name || !type || !language || isNaN(duration) || isNaN(price)) {
+            const row = document.createElement('div');
+            row.className = 'text-rose-400';
+            row.textContent = `第${i + 1}行: 数据无效，跳过`;
+            resultEl.appendChild(row);
+            fail++;
+            continue;
+        }
+        try {
+            const res = await api.play.add({ name, type, language, duration, price, introduction, poster, status: 1 });
+            if (res.resCode === 10000) {
+                const row = document.createElement('div');
+                row.className = 'text-emerald-400';
+                row.textContent = `第${i + 1}行: ${name} 导入成功`;
+                resultEl.appendChild(row);
+                success++;
+            } else {
+                const row = document.createElement('div');
+                row.className = 'text-rose-400';
+                row.textContent = `第${i + 1}行: ${name} 导入失败 - ${res.resMsg || '未知错误'}`;
+                resultEl.appendChild(row);
+                fail++;
+            }
+        } catch (e) {
+            const row = document.createElement('div');
+            row.className = 'text-rose-400';
+            row.textContent = `第${i + 1}行: ${name} 导入异常 - ${e.message}`;
+            resultEl.appendChild(row);
+            fail++;
+        }
+    }
+    const summary = document.createElement('div');
+    summary.className = 'text-slate-300 font-medium pt-1 border-t border-slate-700';
+    summary.textContent = `导入完成: 成功 ${success} 条, 失败 ${fail} 条`;
+    resultEl.appendChild(summary);
+    btn.disabled = false;
+    btn.textContent = '开始导入';
+    loadPlays();
+}
+// ======================== Schedule CRUD ========================
+async function loadScheduleFilters() {
+    const [playRes, studioRes] = await Promise.all([api.play.list(), api.studio.list()]);
+    const fp = document.getElementById('schedule-filter-play');
+    const sp = document.getElementById('schedule-play');
+    [fp, sp].forEach(el => {
+        if (!el) return;
+        const val = el.value;
+        el.innerHTML = '<option value="">全部剧目</option>' + (playRes.data || []).map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+        el.value = val;
+    });
+    const fs = document.getElementById('schedule-filter-studio');
+    const ss = document.getElementById('schedule-studio');
+    [fs, ss].forEach(el => {
+        if (!el) return;
+        const val = el.value;
+        el.innerHTML = '<option value="">全部演出厅</option>' + (studioRes.data || []).map(st => `<option value="${st.id}">${st.name}</option>`).join('');
+        el.value = val;
+    });
+}
+async function loadSchedules() {
+    const playId = document.getElementById('schedule-filter-play').value;
+    const studioId = document.getElementById('schedule-filter-studio').value;
+    const res = await api.schedule.list(playId, studioId);
+    const tbody = document.getElementById('schedule-table-body');
+    if (res.data) {
+        tbody.innerHTML = res.data.map(s => `<tr class="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+            <td class="py-3 px-4 text-slate-400">${s.id}</td>
+            <td class="py-3 px-4 font-medium text-slate-200">${s.playName || '-'}</td>
+            <td class="py-3 px-4 text-slate-300">${s.studioName || '-'}</td>
+            <td class="py-3 px-4 text-slate-300">${formatDate(s.showTime)}</td>
+            <td class="py-3 px-4 text-slate-300">¥${s.price || 0}</td>
+            <td class="py-3 px-4"><span class="px-2 py-0.5 rounded text-xs font-medium ${scheduleStatusColor(s.status)}">${scheduleStatusText(s.status)}</span></td>
+            <td class="py-3 px-4 text-right">
+                <button class="text-cyan-400 hover:underline mr-2" onclick="editSchedule(${s.id})">编辑</button>
+                <button class="text-rose-400 hover:underline" onclick="deleteSchedule(${s.id})">删除</button>
+            </td>
+        </tr>`).join('');
+    }
+}
+async function saveSchedule() {
+    const btn = document.getElementById('schedule-save-btn');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = '保存中...';
+    try {
+        const id = document.getElementById('schedule-edit-id').value;
+        const playId = parseInt(document.getElementById('schedule-play').value);
+        const studioId = parseInt(document.getElementById('schedule-studio').value);
+        const showTime = document.getElementById('schedule-time').value;
+        const price = parseFloat(document.getElementById('schedule-price').value);
+        if (!playId || !studioId || !showTime || !price) { alert('请填写完整信息'); return; }
+        const data = { playId, studioId, showTime: showTime.replace('T', ' ') + ':00', price };
+        let res;
+        if (id) {
+            res = await api.schedule.update({ id, ...data });
+        } else {
+            res = await api.schedule.add(data);
+        }
+        alert(res.resMsg || '操作成功');
+        if (res.resCode === 10000) {
+            closeModal('schedule-modal');
+            loadSchedules();
+        }
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '保存';
+    }
+}
+async function editSchedule(id) {
+    const [sRes, playRes, studioRes] = await Promise.all([api.schedule.get(id), api.play.list(), api.studio.list()]);
+    const s = sRes.data;
+    if (!s) return;
+    document.getElementById('schedule-edit-id').value = s.id;
+    const sp = document.getElementById('schedule-play');
+    sp.innerHTML = (playRes.data || []).map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+    sp.value = s.playId;
+    const ss = document.getElementById('schedule-studio');
+    ss.innerHTML = (studioRes.data || []).map(st => `<option value="${st.id}">${st.name}</option>`).join('');
+    ss.value = s.studioId;
+    if (s.showTime) {
+        const dt = new Date(s.showTime);
+        const local = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        document.getElementById('schedule-time').value = local;
+    }
+    document.getElementById('schedule-price').value = s.price;
+    document.getElementById('schedule-modal-title').innerText = '编辑演出计划';
+    openModal('schedule-modal');
+}
+async function deleteSchedule(id) {
+    if (!confirm('确定删除该演出计划？')) return;
+    const res = await api.schedule.delete(id);
+    alert(res.resMsg || '删除成功');
+    loadSchedules();
+}
+
+// ======================== Seat Grid ========================
+async function loadStudioSelect() {
+    const res = await api.studio.list();
+    const sel = document.getElementById('seat-studio-select');
+    sel.innerHTML = '<option value="">-- 请选择演出厅 --</option>' + (res.data || []).map(st => `<option value="${st.id}">${st.name}</option>`).join('');
+}
+async function onSeatStudioChange() {
+    const studioId = parseInt(document.getElementById('seat-studio-select').value);
+    const schedSel = document.getElementById('seat-schedule-select');
+    const grid = document.getElementById('seat-grid');
+    if (!studioId) {
+        schedSel.classList.add('hidden');
+        grid.innerHTML = '<p class="text-slate-500">请选择演出厅</p>';
+        return;
+    }
+    schedSel.classList.remove('hidden');
+    schedSel.innerHTML = '<option value="">加载中...</option>';
+    const [schedRes, playRes] = await Promise.all([
+        api.schedule.list('', studioId),
+        api.play.list()
+    ]);
+    const schedules = schedRes.data || [];
+    const plays = playRes.data || [];
+    const playMap = {};
+    plays.forEach(p => playMap[p.id] = p.name);
+
+    const groups = {};
+    schedules.forEach(s => {
+        const pName = playMap[s.playId] || '未知剧目';
+        if (!groups[pName]) groups[pName] = [];
+        groups[pName].push(s);
+    });
+
+    let opts = '<option value="">-- 请选择排期 --</option>';
+    Object.keys(groups).sort().forEach(pName => {
+        opts += `<optgroup label="${pName}">`;
+        groups[pName].sort((a, b) => new Date(a.showTime) - new Date(b.showTime)).forEach(s => {
+            const label = formatDate(s.showTime) + ' | ¥' + (s.price || 0) + ' | ' + (s.studioName || '') + ' #' + s.id;
+            opts += `<option value="${s.id}">${label}</option>`;
+        });
+        opts += `</optgroup>`;
+    });
+    schedSel.innerHTML = opts;
+    grid.innerHTML = '<p class="text-slate-500">请选择排期</p>';
+}
+async function renderSeats() {
+    const studioId = parseInt(document.getElementById('seat-studio-select').value);
+    const scheduleId = parseInt(document.getElementById('seat-schedule-select').value);
+    const grid = document.getElementById('seat-grid');
+    if (!studioId || !scheduleId) {
+        grid.innerHTML = '<p class="text-slate-500">请选择演出厅和排期</p>';
+        return;
+    }
+    const studioRes = await api.studio.get(studioId);
+    const studio = studioRes.data;
+    if (!studio) { grid.innerHTML = '<p class="text-slate-500">演出厅不存在</p>'; return; }
+    const tickets = (await api.ticket.listBySchedule(scheduleId)).data || [];
+
+    const schedSel = document.getElementById('seat-schedule-select');
+    const schedLabel = schedSel.options[schedSel.selectedIndex]?.text || '#' + scheduleId;
+
+    let html = `<div class="text-xs text-slate-500 mb-3">${studio.name} — ${studio.rowCount}行 x ${studio.colCount}列 | ${schedLabel}</div>`;
+    html += `<div class="w-full max-w-[800px] mx-auto">`;
+
+    for (let r = 1; r <= studio.rowCount; r++) {
+        html += `<div class="flex justify-center gap-1 mb-1">`;
+        html += `<span class="w-6 text-right text-[10px] text-slate-600 flex items-center justify-end">${r}</span>`;
+        for (let c = 1; c <= studio.colCount; c++) {
+            const ticket = tickets.find(t => t.seatRow === r && t.seatCol === c);
+            let cls = 'seat-available';
+            if (!ticket) {
+                cls = 'seat-available';
+            } else if (ticket.status === 1) {
+                cls = 'seat-available';
+            } else if (ticket.status === 2) {
+                cls = 'seat-locked';
+            } else if (ticket.status === 3) {
+                cls = 'seat-sold';
+            } else {
+                cls = 'seat-available';
+            }
+            html += `<div class="seat-cell ${cls}" title="${r}排${c}列${ticket ? ' - ' + ticketStatusText(ticket.status) : ''}">${c}</div>`;
+        }
+        html += `</div>`;
+    }
+    html += `</div>`;
+    grid.innerHTML = html;
+}
+
+// ======================== Review ========================
+function renderStars(rating, size) {
+    const cls = size === 'sm' ? 'text-base' : 'text-lg';
+    let stars = '';
+    for (let i = 1; i <= 5; i++) {
+        if (i <= Math.round(rating)) {
+            stars += `<iconify-icon class="text-amber-400 ${cls}" icon="solar:star-bold-duotone"></iconify-icon>`;
+        } else {
+            stars += `<iconify-icon class="text-slate-600 ${cls}" icon="solar:star-linear"></iconify-icon>`;
+        }
+    }
+    return stars;
+}
+async function loadReviews() {
+    const res = await api.review.list();
+    const reviews = res.data || [];
+    window._allReviews = reviews;
+    document.getElementById('review-count').innerText = reviews.length;
+    const grid = document.getElementById('review-grid');
+    if (reviews.length === 0) {
+        grid.innerHTML = '<div class="col-span-full text-center text-slate-500 py-16">暂无评价信息</div>';
+        return;
+    }
+    const groups = {};
+    reviews.forEach(r => {
+        const key = r.playName || '未知剧目';
+        if (!groups[key]) groups[key] = { playName: key, playId: r.playId, reviews: [], totalRating: 0 };
+        groups[key].reviews.push(r);
+        groups[key].totalRating += r.rating;
+    });
+    const sorted = Object.values(groups).map(g => ({
+        ...g,
+        avgRating: (g.totalRating / g.reviews.length).toFixed(1)
+    })).sort((a, b) => a.avgRating - b.avgRating || b.reviews.length - a.reviews.length);
+    grid.innerHTML = sorted.map(g => `
+        <div class="glass-card p-5 rounded-xl cursor-pointer hover:border-cyan-500/40 transition-all" onclick="showReviewDetail('${g.playName.replace(/'/g, "\\'")}', ${g.playId || 'null'})">
+            <div class="flex items-center justify-between mb-3">
+                <h4 class="font-medium text-white truncate">${g.playName}</h4>
+                <span class="text-xs text-slate-500">${g.reviews.length}条</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-2xl font-bold text-amber-400">${g.avgRating}</span>
+                <div class="flex items-center">${renderStars(parseFloat(g.avgRating), 'sm')}</div>
+            </div>
+        </div>
+    `).join('');
+}
+function showReviewDetail(playName, playId) {
+    const res = window._allReviews || [];
+    const filtered = playId ? res.filter(r => r.playId === playId) : res.filter(r => (r.playName || '未知剧目') === playName);
+    if (filtered.length === 0) return;
+    document.getElementById('review-detail-title').textContent = playName + ' - 评价详情';
+    const list = document.getElementById('review-detail-list');
+    list.innerHTML = filtered.map(r => `
+        <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-4">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-sm font-medium text-slate-200">${r.customerName || '匿名用户'}</span>
+                <span class="text-xs text-slate-500">${formatDate(r.createTime)}</span>
+            </div>
+            <div class="flex items-center gap-1 mb-2">${renderStars(r.rating, 'sm')}</div>
+            <div class="text-sm text-slate-400 leading-relaxed">${r.content || '暂无评价内容'}</div>
+        </div>
+    `).join('');
+    openModal('review-detail-modal');
+}
+
+// ======================== Sale / Order ========================
+function filterSaleByStatus(status) {
+    document.getElementById('sale-filter-status').value = status;
+    loadSales();
+}
+
+async function loadSales() {
+    const res = await api.sale.list();
+    let sales = res.data || [];
+    const statusFilter = document.getElementById('sale-filter-status').value;
+    if (statusFilter) {
+        sales = sales.filter(s => s.status === parseInt(statusFilter));
+    }
+    const tbody = document.getElementById('sale-table-body');
+    let totalCount = sales.length;
+    let completedCount = sales.filter(s => s.status === 1).length;
+    let refundedCount = sales.filter(s => s.status === 0).length;
+    let cancelledCount = sales.filter(s => s.status === 2).length;
+    document.getElementById('sale-total-orders').innerText = totalCount;
+    document.getElementById('sale-completed').innerText = completedCount;
+    document.getElementById('sale-refunded').innerText = refundedCount;
+    document.getElementById('sale-cancelled').innerText = cancelledCount;
+    if (sales.length > 0) {
+        tbody.innerHTML = sales.map(s => `<tr class="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+            <td class="py-3 px-4 text-slate-400">${s.id}</td>
+            <td class="py-3 px-4 font-medium text-slate-200">${s.customerName || s.employeeName || '-'}</td>
+            <td class="py-3 px-4 text-slate-300">${formatDate(s.payTime || s.createTime)}</td>
+            <td class="py-3 px-4 text-slate-300">${s.type === 1 ? '线上' : '线下'}</td>
+            <td class="py-3 px-4"><span class="text-xs font-medium ${saleStatusColor(s.status)}">${saleStatusText(s.status)}</span></td>
+            <td class="py-3 px-4 text-slate-300">¥${(s.totalMoney || 0).toFixed(2)}</td>
+            <td class="py-3 px-4 text-right"><button class="text-cyan-400 hover:underline" onclick="showSaleDetail(${s.id})">详情</button></td>
+        </tr>`).join('');
+    } else {
+        tbody.innerHTML = '<tr><td class="py-8 text-center text-slate-500" colspan="7">暂无订单数据</td></tr>';
+    }
+}
+async function showSaleDetail(saleId) {
+    const res = await api.sale.get(saleId);
+    const sale = res.data;
+    if (!sale) { alert('未找到订单信息'); return; }
+    const total = sale.totalMoney || 0;
+    const typeText = sale.type === 1 ? '线上' : '线下';
+    let html = `<div class="grid grid-cols-2 gap-3 text-sm mb-4">
+        <div><span class="text-slate-400">订单编号：</span><span class="text-white">${sale.orderNo || sale.id}</span></div>
+        <div><span class="text-slate-400">客户：</span><span class="text-white">${sale.customerName || sale.employeeName || '-'}</span></div>
+        <div><span class="text-slate-400">下单时间：</span><span class="text-white">${formatDate(sale.payTime || sale.createTime)}</span></div>
+        <div><span class="text-slate-400">支付方式：</span><span class="text-white">${typeText}</span></div>
+        <div><span class="text-slate-400">状态：</span><span class="text-white ${saleStatusColor(sale.status)}">${saleStatusText(sale.status)}</span></div>
+        <div><span class="text-slate-400">票数：</span><span class="text-white">${sale.ticketCount || 0} 张</span></div>
+        <div><span class="text-slate-400">总金额：</span><span class="text-white font-bold">¥${total.toFixed(2)}</span></div>
+    </div>`;
+    const itemsRes = await api.sale.listItems(saleId);
+    const items = itemsRes.data || [];
+    if (items.length > 0) {
+        html += `<h4 class="text-sm font-medium text-slate-300 mb-2">购票明细</h4>`;
+        html += `<table class="w-full text-left text-sm"><thead><tr class="text-slate-500 text-xs border-b border-slate-800"><th class="pb-2 px-2">剧目名称</th><th class="pb-2 px-2">演出时间</th><th class="pb-2 px-2">座位</th><th class="pb-2 px-2">单价</th></tr></thead><tbody>`;
+        items.forEach(item => {
+            html += `<tr class="border-b border-slate-800/30">
+                <td class="py-2 px-2 text-slate-300">${item.playName || '-'}</td>
+                <td class="py-2 px-2 text-slate-300">${formatDate(item.showTime)}</td>
+                <td class="py-2 px-2 text-slate-300">${item.seatRow ? item.seatRow + '排' : '-'}${item.seatCol ? item.seatCol + '列' : ''}</td>
+                <td class="py-2 px-2 text-slate-300">¥${(item.price || 0).toFixed(2)}</td>
+            </tr>`;
+        });
+        html += `</tbody></table>`;
+    }
+    document.getElementById('sale-detail-content').innerHTML = html;
+    openModal('sale-detail-modal');
+}
+
+// ======================== Employee CRUD ========================
+async function loadEmployees() {
+    const res = await api.employee.list();
+    const tbody = document.getElementById('employee-table-body');
+    if (res.data) {
+        tbody.innerHTML = res.data.map(e => `<tr class="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+            <td class="py-3 px-4 text-slate-400">${e.jobId || '-'}</td>
+            <td class="py-3 px-4 font-medium text-slate-200">${e.name}</td>
+            <td class="py-3 px-4 text-slate-300">${e.phone || '-'}</td>
+            <td class="py-3 px-4 text-slate-300">${e.email || '-'}</td>
+            <td class="py-3 px-4"><span class="px-2 py-0.5 rounded text-xs font-medium ${e.roleId === 1 ? 'bg-cyan-500/10 text-cyan-400' : 'bg-slate-800 text-slate-400'}">${e.roleId === 1 ? '管理员' : '普通'}</span></td>
+            <td class="py-3 px-4"><span class="px-2 py-0.5 rounded text-xs font-medium ${e.status === 1 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}">${e.status === 1 ? '启用' : '禁用'}</span></td>
+            <td class="py-3 px-4 text-right">
+                <button class="text-cyan-400 hover:underline mr-2" onclick="editEmployee(${e.id})">编辑</button>
+                <button class="text-emerald-400 hover:underline mr-2" onclick="toggleEmployeeStatus(${e.id})">${e.status === 1 ? '禁用' : '启用'}</button>
+                <button class="text-rose-400 hover:underline" onclick="deleteEmployee(${e.id})">删除</button>
+            </td>
+        </tr>`).join('');
+    }
+}
+async function saveEmployee() {
+    const btn = document.getElementById('employee-save-btn');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = '保存中...';
+    try {
+        const id = document.getElementById('employee-edit-id').value;
+        const jobId = document.getElementById('employee-eid').value.trim();
+        const name = document.getElementById('employee-name').value.trim();
+        const phone = document.getElementById('employee-phone').value.trim();
+        const email = document.getElementById('employee-email').value.trim();
+        const password = document.getElementById('employee-password').value.trim();
+        const status = parseInt(document.getElementById('employee-status').value);
+        if (!jobId || !name) { alert('工号和姓名为必填'); return; }
+        const data = { jobId, name, phone, email, status };
+        if (password) data.password = password;
+        let res;
+        if (id) {
+            res = await api.employee.update({ id, ...data });
+        } else {
+            res = await api.employee.add(data);
+        }
+        alert(res.resMsg || '操作成功');
+        if (res.resCode === 10000) {
+            closeModal('employee-modal');
+            loadEmployees();
+        }
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '保存';
+    }
+}
+async function editEmployee(id) {
+    const res = await api.employee.get(id);
+    const e = res.data;
+    if (!e) return;
+    document.getElementById('employee-edit-id').value = e.id;
+    document.getElementById('employee-eid').value = e.jobId || '';
+    document.getElementById('employee-name').value = e.name;
+    document.getElementById('employee-phone').value = e.phone || '';
+    document.getElementById('employee-email').value = e.email || '';
+    document.getElementById('employee-password').value = '';
+    document.getElementById('employee-type').value = e.roleId === 1 ? 1 : 0;
+    document.getElementById('employee-status').value = e.status || '1';
+    document.getElementById('employee-modal-title').innerText = '编辑员工';
+    openModal('employee-modal');
+}
+async function toggleEmployeeStatus(id) {
+    const res = await api.employee.get(id);
+    const e = res.data;
+    if (!e) return;
+    const newStatus = e.status === 1 ? 0 : 1;
+    await api.employee.update({ id, status: newStatus, jobId: e.jobId, name: e.name, phone: e.phone, email: e.email });
+    loadEmployees();
+}
+async function deleteEmployee(id) {
+    if (!confirm('确定删除该员工？')) return;
+    const res = await api.employee.delete(id);
+    alert(res.resMsg || '删除成功');
+    loadEmployees();
+}
+
+// ======================== Customer ========================
+async function loadCustomers() {
+    const search = document.getElementById('customer-search').value.toLowerCase();
+    const res = await api.customer.list();
+    let customers = res.data || [];
+    if (search) {
+        customers = customers.filter(c => (c.name || '').toLowerCase().includes(search) || (c.phone || '').includes(search));
+    }
+    const tbody = document.getElementById('customer-table-body');
+    if (customers.length === 0) {
+        tbody.innerHTML = '<tr><td class="py-8 text-center text-slate-500" colspan="7">暂无客户数据</td></tr>';
+    } else {
+        tbody.innerHTML = customers.map(c => `<tr class="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+            <td class="py-3 px-4 text-slate-400">${c.id}</td>
+            <td class="py-3 px-4 font-medium text-slate-200">${c.name}</td>
+            <td class="py-3 px-4 text-slate-300">${c.phone || '-'}</td>
+            <td class="py-3 px-4 text-slate-300">${c.email || '-'}</td>
+            <td class="py-3 px-4 text-slate-300">-</td>
+            <td class="py-3 px-4"><span class="px-2 py-0.5 rounded text-xs font-medium ${c.status === 1 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}">${c.status === 1 ? '正常' : '禁用'}</span></td>
+            <td class="py-3 px-4 text-right"><button class="text-cyan-400 hover:underline" onclick="showCustomerDetail(${c.id})">详情</button></td>
+        </tr>`).join('');
+    }
+}
+async function showCustomerDetail(id) {
+    const res = await api.customer.get(id);
+    const c = res.data;
+    if (!c) { alert('未找到客户信息'); return; }
+    const orderRes = await api.sale.listByCustomer(id);
+    const orders = orderRes.data || [];
+    let html = `<div class="grid grid-cols-2 gap-3 text-sm mb-4">
+        <div><span class="text-slate-400">客户ID：</span><span class="text-white">${c.id}</span></div>
+        <div><span class="text-slate-400">客户名：</span><span class="text-white">${c.name}</span></div>
+        <div><span class="text-slate-400">手机号：</span><span class="text-white">${c.phone || '-'}</span></div>
+        <div><span class="text-slate-400">邮箱：</span><span class="text-white">${c.email || '-'}</span></div>
+        <div><span class="text-slate-400">状态：</span><span class="text-white">${c.status === 1 ? '正常' : '禁用'}</span></div>
+    </div>`;
+    html += `<h4 class="text-sm font-medium text-slate-300 mb-2">历史订单 (${orders.length})</h4>`;
+    if (orders.length) {
+        html += `<table class="w-full text-left text-sm"><thead><tr class="text-slate-500 text-xs border-b border-slate-800"><th class="pb-2 px-2">订单号</th><th class="pb-2 px-2">时间</th><th class="pb-2 px-2">金额</th><th class="pb-2 px-2">状态</th></tr></thead><tbody>`;
+        orders.forEach(o => {
+            html += `<tr class="border-b border-slate-800/30"><td class="py-2 px-2 text-slate-300">${o.id}</td><td class="py-2 px-2 text-slate-300">${formatDate(o.payTime || o.createTime)}</td><td class="py-2 px-2 text-slate-300">¥${(o.totalMoney || 0).toFixed(2)}</td><td class="py-2 px-2 text-slate-300 ${saleStatusColor(o.status)}">${saleStatusText(o.status)}</td></tr>`;
+        });
+        html += `</tbody></table>`;
+    } else {
+        html += `<p class="text-xs text-slate-500">暂无订单记录</p>`;
+    }
+    document.getElementById('customer-detail-content').innerHTML = html;
+    openModal('customer-detail-modal');
+}
+
+// ======================== Ticket Verification (Studio Stats) ========================
+let _vAllSales = [];
+
+async function loadStudioVerification() {
+    const res = await api.studio.list();
+    const sel = document.getElementById('v-studio-select');
+    sel.innerHTML = '<option value="">-- 请选择演出厅 --</option>';
+    if (res.data) res.data.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id; opt.textContent = s.name;
+        sel.appendChild(opt);
+    });
+    const saleRes = await api.sale.list();
+    _vAllSales = saleRes.data || [];
+}
+
+async function loadStudioSchedules() {
+    const studioId = document.getElementById('v-studio-select').value;
+    const summary = document.getElementById('v-summary');
+    const tbody = document.getElementById('v-ticket-table-body');
+    if (!studioId) { summary.classList.add('hidden'); return; }
+    summary.classList.remove('hidden');
+    tbody.innerHTML = '<tr><td class="py-8 text-center text-slate-500" colspan="7">加载中...</td></tr>';
+
+    const schedRes = await api.schedule.list('', studioId);
+    const schedules = schedRes.data || [];
+    let allTickets = [];
+    let totalRevenue = 0;
+
+    for (const sched of schedules) {
+        const tRes = await api.ticket.listBySchedule(sched.id);
+        if (tRes.data) {
+            tRes.data.forEach(t => { t._schedule = sched; });
+            allTickets = allTickets.concat(tRes.data);
+        }
+    }
+
+    const sold = allTickets.filter(t => t.status === 3);
+    const available = allTickets.filter(t => t.status === 1 || t.status === 2);
+    const totalPrice = allTickets.reduce((sum, t) => sum + (t.price || 0), 0);
+    totalRevenue = sold.reduce((sum, t) => sum + (t.price || 0), 0);
+
+    document.getElementById('v-total-tickets').innerText = allTickets.length;
+    document.getElementById('v-sold-tickets').innerText = sold.length;
+    document.getElementById('v-available-tickets').innerText = available.length;
+    document.getElementById('v-revenue').innerText = '￥' + totalRevenue.toFixed(2);
+
+    if (sold.length === 0) {
+        tbody.innerHTML = '<tr><td class="py-8 text-center text-slate-500" colspan="7">暂无已售出门票</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = sold.map(t => {
+        const sched = t._schedule;
+        const playName = sched.playName || '--';
+        const showTime = formatDate(sched.showTime);
+        const seat = (t.seatRow && t.seatCol) ? t.seatRow + '排' + t.seatCol + '列' : '--';
+        const price = '￥' + (t.price || 0).toFixed(2);
+        return `<tr class="border-b border-slate-800/50 hover:bg-slate-800/30">
+            <td class="py-3 px-3 text-white font-mono text-xs">${t.id}</td>
+            <td class="py-3 px-3 text-slate-300">${playName}</td>
+            <td class="py-3 px-3 text-slate-300">${showTime}</td>
+            <td class="py-3 px-3 text-slate-300">${seat}</td>
+            <td class="py-3 px-3 text-cyan-400 font-medium">${price}</td>
+            <td class="py-3 px-3 text-slate-400" id="v-cust-${t.id}">查询中...</td>
+            <td class="py-3 px-3"><span class="status-tag status-${t.status}" style="background:rgba(16,185,129,0.15);color:#34d399;">已售出</span></td>
+        </tr>`;
+    }).join('');
+
+    for (const t of sold) {
+        lookupCustomerForTicket(t.id);
+    }
+}
+
+async function lookupCustomerForTicket(ticketId) {
+    const cell = document.getElementById('v-cust-' + ticketId);
+    if (!cell) return;
+    for (const sale of _vAllSales) {
+        if (sale.status !== 1) continue;
+        const itemsRes = await api.sale.listItems(sale.id);
+        if (itemsRes.data && itemsRes.data.some(item => item.ticketId == ticketId)) {
+            cell.innerText = sale.customerName || '用户#' + sale.customerId;
+            return;
+        }
+    }
+    cell.innerText = '--';
+}
+
+// ======================== Dashboard ========================
+async function loadDashboard() {
+    const today = new Date().toISOString().split('T')[0];
+    try {
+        const [saleRes, playRes, scheduleRes, customerRes] = await Promise.all([
+            api.sale.list(), api.play.list(), api.schedule.list(), api.customer.list()
+        ]);
+        const plays = playRes.data || [];
+        const schedules = scheduleRes.data || [];
+        const customers = customerRes.data || [];
+        const sales = saleRes.data || [];
+        window._dashData = { today, plays, schedules, customers, sales };
+        const todaySchedules = schedules.filter(s => s.showTime && s.showTime.startsWith(today));
+        document.getElementById('dash-today-shows').innerText = todaySchedules.length + ' 场';
+        document.getElementById('dash-total-plays').innerText = plays.length;
+        document.getElementById('dash-total-customers').innerText = customers.length;
+        const todayCompleted = sales.filter(s => s.status === 1 && (s.payTime || '').startsWith(today));
+        const todayRevenue = todayCompleted.reduce((sum, s) => sum + parseFloat(s.totalMoney || 0), 0);
+        const todayRefunds = sales.filter(s => (s.status === 0 || s.status === 2) && (s.updateTime || '').startsWith(today));
+        const todayRefundAmount = todayRefunds.reduce((sum, s) => sum + parseFloat(s.totalMoney || 0), 0);
+        const netRevenue = Math.max(0, todayRevenue - todayRefundAmount);
+        document.getElementById('dash-today-revenue').innerText = '¥' + netRevenue.toLocaleString();
+        const monthPrefix = today.slice(0, 7);
+        const yearPrefix = today.slice(0, 4);
+        const monthCompleted = sales.filter(s => s.status === 1 && (s.payTime || '').startsWith(monthPrefix));
+        const monthRefunds = sales.filter(s => (s.status === 0 || s.status === 2) && (s.updateTime || '').startsWith(monthPrefix));
+        const monthNet = Math.max(0, monthCompleted.reduce((sum, s) => sum + parseFloat(s.totalMoney || 0), 0) - monthRefunds.reduce((sum, s) => sum + parseFloat(s.totalMoney || 0), 0));
+        document.getElementById('dash-month-revenue').innerText = '¥' + monthNet.toLocaleString();
+        const yearCompleted = sales.filter(s => s.status === 1 && (s.payTime || '').startsWith(yearPrefix));
+        const yearRefunds = sales.filter(s => (s.status === 0 || s.status === 2) && (s.updateTime || '').startsWith(yearPrefix));
+        const yearNet = Math.max(0, yearCompleted.reduce((sum, s) => sum + parseFloat(s.totalMoney || 0), 0) - yearRefunds.reduce((sum, s) => sum + parseFloat(s.totalMoney || 0), 0));
+        document.getElementById('dash-year-revenue').innerText = '¥' + yearNet.toLocaleString();
+        if (todaySchedules.length > 0) {
+            const ticketResList = await Promise.all(todaySchedules.map(s => api.ticket.listBySchedule(s.id)));
+            let totalSeats = 0, soldSeats = 0;
+            ticketResList.forEach(r => {
+                const tickets = r.data || [];
+                totalSeats += tickets.length;
+                soldSeats += tickets.filter(t => t.status === 3).length;
+            });
+            const occRate = totalSeats > 0 ? (soldSeats / totalSeats * 100).toFixed(1) : '0.0';
+            document.getElementById('dash-occupancy').innerText = occRate + '%';
+        } else {
+            document.getElementById('dash-occupancy').innerText = '0.0%';
+        }
+        const list = document.getElementById('today-schedule-list');
+        list.innerHTML = todaySchedules.slice(0, 5).map((s, idx) => {
+            const statusText = scheduleStatusText(s.status);
+            const isActive = s.status === 2;
+            const icon = isActive ?
+                '<div class="w-10 h-10 rounded-full bg-cyan-500 border-4 border-[#0f172a] flex items-center justify-center flex-shrink-0"><iconify-icon class="text-white text-xs" icon="solar:play-bold"></iconify-icon></div>' :
+                '<div class="w-10 h-10 rounded-full bg-slate-800 border-4 border-[#0f172a] flex items-center justify-center flex-shrink-0"><div class="w-2 h-2 rounded-full bg-slate-500"></div></div>';
+            const tagColor = isActive ? 'text-cyan-400 bg-cyan-500/10' : 'text-slate-500 bg-slate-800';
+            return '<div class="relative z-10 flex gap-4"><div class="flex-shrink-0">' + icon + '</div><div class="flex-1 pb-4' + (idx < 4 ? ' border-b border-slate-800/50' : '') + '"><div class="flex justify-between items-start"><h4 class="font-medium text-slate-' + (isActive ? 'white' : '300') + '">' + (s.playName || '-') + '</h4><span class="px-2 py-0.5 ' + tagColor + ' text-[10px] rounded uppercase font-bold">' + statusText + '</span></div><p class="text-xs text-slate-500 mt-1">' + formatDate(s.showTime) + ' | ' + (s.studioName || '-') + '</p></div></div>';
+        }).join('');
+        if (todaySchedules.length === 0) {
+            list.innerHTML = '<div class="text-slate-500 text-sm text-center py-4">今日暂无演出安排</div>';
+        }
+        const orderList = document.getElementById('dash-order-list');
+        const recentOrders = [...sales].sort((a, b) => new Date(b.payTime || b.createTime) - new Date(a.payTime || a.createTime)).slice(0, 5);
+        orderList.innerHTML = recentOrders.length > 0 ? recentOrders.map(s => {
+            return '<tr class="border-b border-slate-800/30 hover:bg-slate-800/30 transition-colors"><td class="py-3 px-4 text-slate-400">' + s.id + '</td><td class="py-3 px-4 text-slate-200">' + (s.customerName || '-') + '</td><td class="py-3 px-4 text-slate-200">-</td><td class="py-3 px-4 text-slate-300">¥' + parseFloat(s.totalMoney || 0).toFixed(2) + '</td><td class="py-3 px-4"><span class="text-xs font-medium ' + saleStatusColor(s.status) + '">' + saleStatusText(s.status) + '</span></td><td class="py-3 px-4 text-right text-slate-400 text-xs">' + formatDate(s.payTime || s.createTime) + '</td></tr>';
+        }).join('') : '<tr><td class="py-8 text-center text-slate-500" colspan="6">暂无订单数据</td></tr>';
+    } catch (e) {
+        console.error('Dashboard load error', e);
+    }
+}
+
+// ======================== Dashboard Detail Modal ========================
+async function showDashboardDetail(type) {
+    let d = window._dashData;
+    if (!d) { await loadDashboard(); d = window._dashData; }
+    if (!d) return;
+    const { today, plays, schedules, customers, sales } = d;
+    const titleEl = document.getElementById('dashDetailTitle');
+    const bodyEl = document.getElementById('dashDetailBody');
+    const todaySchedules = schedules.filter(s => s.showTime && s.showTime.startsWith(today));
+    let html = '';
+
+    if (type === 'shows') {
+        titleEl.innerHTML = '<iconify-icon icon="solar:calendar-mark-bold-duotone" class="text-cyan-400"></iconify-icon> 今日演出场次 (' + todaySchedules.length + ' 场)';
+        if (todaySchedules.length === 0) {
+            html = '<div class="text-slate-400 text-sm py-8 text-center">今日暂无演出安排</div>';
+        } else {
+            html = '<div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="text-xs text-slate-500 uppercase"><th class="pb-2 pr-2">剧目</th><th class="pb-2 pr-2">演出厅</th><th class="pb-2 pr-2">时间</th><th class="pb-2 pr-2">状态</th></tr></thead><tbody>';
+            todaySchedules.forEach(s => {
+                const st = scheduleStatusText(s.status);
+                const color = s.status === 2 ? 'text-cyan-400 bg-cyan-500/10' : 'text-slate-400 bg-slate-800';
+                html += '<tr class="border-b border-slate-800/30"><td class="py-2.5 pr-2 text-slate-200 text-sm">' + (s.playName || '-') + '</td><td class="py-2.5 pr-2 text-slate-300 text-sm">' + (s.studioName || '-') + '</td><td class="py-2.5 pr-2 text-slate-300 text-sm">' + formatDate(s.showTime) + '</td><td class="py-2.5"><span class="px-2 py-0.5 rounded text-xs font-medium ' + color + '">' + st + '</span></td></tr>';
+            });
+            html += '</tbody></table></div>';
+            html += '<div class="flex justify-end pt-3"><button class="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1" onclick="closeModal(\'dash-detail-modal\');switchPage(\'schedule\',document.querySelector(\'.sidebar-item[onclick*=\\\'schedule\\\']\'))"><iconify-icon icon="solar:arrow-right-linear"></iconify-icon> 查看完整排期</button></div>';
+        }
+    } else if (type === 'plays') {
+        const activePlays = plays.filter(p => p.status === 1);
+        const inactivePlays = plays.filter(p => p.status !== 1);
+        titleEl.innerHTML = '<iconify-icon icon="solar:clapperboard-play-bold-duotone" class="text-indigo-400"></iconify-icon> 总剧目数 (' + plays.length + ')';
+        html = '<div class="grid grid-cols-3 gap-3 mb-4"><div class="bg-slate-900/50 rounded-xl p-4 text-center"><div class="text-2xl font-bold text-white">' + plays.length + '</div><div class="text-xs text-slate-400 mt-1">总计</div></div><div class="bg-emerald-500/5 rounded-xl p-4 text-center"><div class="text-2xl font-bold text-emerald-400">' + activePlays.length + '</div><div class="text-xs text-slate-400 mt-1">已上架</div></div><div class="bg-slate-800/50 rounded-xl p-4 text-center"><div class="text-2xl font-bold text-slate-400">' + inactivePlays.length + '</div><div class="text-xs text-slate-400 mt-1">已下架</div></div></div>';
+        html += '<div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="text-xs text-slate-500 uppercase"><th class="pb-2 pr-2">名称</th><th class="pb-2 pr-2">类型</th><th class="pb-2 pr-2">状态</th></tr></thead><tbody>';
+        plays.forEach(p => {
+            const active = p.status === 1;
+            html += '<tr class="border-b border-slate-800/30"><td class="py-2 pr-2 text-slate-200 text-sm">' + (p.name || '-') + '</td><td class="py-2 pr-2 text-slate-300 text-sm">' + (p.type || '-') + '</td><td class="py-2"><span class="px-2 py-0.5 rounded text-xs font-medium ' + (active ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-800 text-slate-500') + '">' + (active ? '已上架' : '已下架') + '</span></td></tr>';
+        });
+        html += '</tbody></table></div>';
+        html += '<div class="flex justify-end pt-3"><button class="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1" onclick="closeModal(\'dash-detail-modal\');switchPage(\'play\',document.querySelector(\'.sidebar-item[onclick*=\\\'play\\\']\'))"><iconify-icon icon="solar:arrow-right-linear"></iconify-icon> 查看全部剧目</button></div>';
+    } else if (type === 'customers') {
+        const activeCust = customers.filter(c => c.status === 1);
+        const disabledCust = customers.filter(c => c.status !== 1);
+        titleEl.innerHTML = '<iconify-icon icon="solar:users-group-rounded-bold-duotone" class="text-purple-400"></iconify-icon> 总客户数 (' + customers.length + ')';
+        html = '<div class="grid grid-cols-3 gap-3 mb-4"><div class="bg-slate-900/50 rounded-xl p-4 text-center"><div class="text-2xl font-bold text-white">' + customers.length + '</div><div class="text-xs text-slate-400 mt-1">总计</div></div><div class="bg-emerald-500/5 rounded-xl p-4 text-center"><div class="text-2xl font-bold text-emerald-400">' + activeCust.length + '</div><div class="text-xs text-slate-400 mt-1">正常</div></div><div class="bg-slate-800/50 rounded-xl p-4 text-center"><div class="text-2xl font-bold text-slate-400">' + disabledCust.length + '</div><div class="text-xs text-slate-400 mt-1">已禁用</div></div></div>';
+        html += '<div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="text-xs text-slate-500 uppercase"><th class="pb-2 pr-2">姓名</th><th class="pb-2 pr-2">手机号</th><th class="pb-2 pr-2">状态</th></tr></thead><tbody>';
+        customers.slice(0, 50).forEach(c => {
+            const active = c.status === 1;
+            html += '<tr class="border-b border-slate-800/30"><td class="py-2 pr-2 text-slate-200 text-sm">' + (c.name || '-') + '</td><td class="py-2 pr-2 text-slate-300 text-sm">' + (c.phone || '-') + '</td><td class="py-2"><span class="px-2 py-0.5 rounded text-xs font-medium ' + (active ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400') + '">' + (active ? '正常' : '禁用') + '</span></td></tr>';
+        });
+        if (customers.length > 50) html += '<tr><td colspan="3" class="py-2 text-center text-xs text-slate-500">仅显示前 50 条，共 ' + customers.length + ' 条</td></tr>';
+        html += '</tbody></table></div>';
+        html += '<div class="flex justify-end pt-3"><button class="text-xs text-purple-400 hover:text-purple-300 flex items-center gap-1" onclick="closeModal(\'dash-detail-modal\');switchPage(\'customer\',document.querySelector(\'.sidebar-item[onclick*=\\\'customer\\\']\'))"><iconify-icon icon="solar:arrow-right-linear"></iconify-icon> 查看全部客户</button></div>';
+    } else if (type === 'todayRevenue' || type === 'monthRevenue' || type === 'yearRevenue') {
+        const labels = { todayRevenue: '今日', monthRevenue: '本月', yearRevenue: '本年' };
+        const prefixes = { todayRevenue: today, monthRevenue: today.slice(0, 7), yearRevenue: today.slice(0, 4) };
+        const label = labels[type];
+        const prefix = prefixes[type];
+        const completed = sales.filter(s => s.status === 1 && (s.payTime || '').startsWith(prefix));
+        const refunds = sales.filter(s => (s.status === 0 || s.status === 2) && (s.updateTime || '').startsWith(prefix));
+        const gross = completed.reduce((sum, s) => sum + parseFloat(s.totalMoney || 0), 0);
+        const refundAmt = refunds.reduce((sum, s) => sum + parseFloat(s.totalMoney || 0), 0);
+        const net = Math.max(0, gross - refundAmt);
+        titleEl.innerHTML = '<iconify-icon icon="solar:wad-of-money-bold-duotone" class="text-emerald-400"></iconify-icon> ' + label + '票房收入';
+        html = '<div class="grid grid-cols-3 gap-3 mb-4"><div class="bg-emerald-500/5 rounded-xl p-4 text-center"><div class="text-2xl font-bold text-emerald-400">¥' + net.toLocaleString() + '</div><div class="text-xs text-slate-400 mt-1">净收入</div></div><div class="bg-slate-900/50 rounded-xl p-4 text-center"><div class="text-2xl font-bold text-white">¥' + gross.toLocaleString() + '</div><div class="text-xs text-slate-400 mt-1">总成交</div></div><div class="bg-rose-500/5 rounded-xl p-4 text-center"><div class="text-2xl font-bold text-rose-400">¥' + refundAmt.toLocaleString() + '</div><div class="text-xs text-slate-400 mt-1">退款/取消</div></div></div>';
+        if (completed.length > 0) {
+            html += '<div class="text-xs text-slate-500 mb-2">成交订单 (' + completed.length + ' 笔)</div>';
+            html += '<div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="text-xs text-slate-500 uppercase"><th class="pb-2 pr-2">订单号</th><th class="pb-2 pr-2">客户</th><th class="pb-2 pr-2">金额</th><th class="pb-2 pr-2">时间</th></tr></thead><tbody>';
+            completed.forEach(s => {
+                html += '<tr class="border-b border-slate-800/30"><td class="py-2 pr-2 text-slate-400 text-sm">' + s.id + '</td><td class="py-2 pr-2 text-slate-200 text-sm">' + (s.customerName || '-') + '</td><td class="py-2 pr-2 text-emerald-400 text-sm">¥' + parseFloat(s.totalMoney || 0).toFixed(2) + '</td><td class="py-2 pr-2 text-slate-300 text-sm">' + formatDate(s.payTime || s.createTime) + '</td></tr>';
+            });
+            html += '</tbody></table></div>';
+        } else {
+            html += '<div class="text-slate-400 text-sm py-4 text-center">暂无 ' + label + ' 成交订单</div>';
+        }
+        html += '<div class="flex justify-end pt-3"><button class="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1" onclick="closeModal(\'dash-detail-modal\');switchPage(\'sale\',document.querySelector(\'.sidebar-item[onclick*=\\\'sale\\\']\'))"><iconify-icon icon="solar:arrow-right-linear"></iconify-icon> 查看全部订单</button></div>';
+    } else if (type === 'occupancy') {
+        titleEl.innerHTML = '<iconify-icon icon="solar:chart-square-bold-duotone" class="text-amber-400"></iconify-icon> 上座率详情';
+        if (todaySchedules.length === 0) {
+            html = '<div class="text-slate-400 text-sm py-8 text-center">今日暂无演出，无法计算上座率</div>';
+        } else {
+            html = '<div class="space-y-4">';
+            let totalAllSeats = 0, totalSoldSeats = 0;
+            for (const s of todaySchedules) {
+                const res = await api.ticket.listBySchedule(s.id);
+                const tickets = res.data || [];
+                const total = tickets.length;
+                const sold = tickets.filter(t => t.status === 3).length;
+                totalAllSeats += total;
+                totalSoldSeats += sold;
+                const rate = total > 0 ? (sold / total * 100).toFixed(1) : '0.0';
+                const barWidth = total > 0 ? (sold / total * 100) : 0;
+                html += '<div class="bg-slate-900/50 rounded-xl p-4"><div class="flex justify-between items-center mb-2"><div><span class="text-sm text-slate-200">' + (s.playName || '-') + '</span><span class="text-xs text-slate-500 ml-2">' + (s.studioName || '-') + ' | ' + formatDate(s.showTime) + '</span></div><span class="text-sm font-bold text-amber-400">' + rate + '%</span></div><div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-500" style="width:' + barWidth + '%;background:linear-gradient(90deg,#f59e0b,#f97316)"></div></div><div class="flex justify-between text-xs text-slate-500 mt-1"><span>已售 ' + sold + ' / ' + total + ' 座</span><span>空余 ' + (total - sold) + ' 座</span></div></div>';
+            }
+            const overallRate = totalAllSeats > 0 ? (totalSoldSeats / totalAllSeats * 100).toFixed(1) : '0.0';
+            html += '<div class="bg-amber-500/5 rounded-xl p-4 text-center"><div class="text-xs text-slate-400 mb-1">综合上座率</div><div class="text-3xl font-bold text-amber-400">' + overallRate + '%</div><div class="text-xs text-slate-500 mt-1">共 ' + totalAllSeats + ' 座，已售 ' + totalSoldSeats + '</div></div></div>';
+        }
+    }
+
+    bodyEl.innerHTML = html;
+    document.getElementById('dash-detail-modal').classList.add('open');
+}
+
+// ======================== ECharts ========================
+let revenueChartInstance = null;
+function initDashboardCharts() {
+    const chartDom = document.getElementById('revenueChart');
+    if (!chartDom || typeof echarts === 'undefined') return;
+    if (revenueChartInstance) { revenueChartInstance.dispose(); }
+    const myChart = echarts.init(chartDom, 'dark', { renderer: 'canvas', backgroundColor: 'transparent' });
+    revenueChartInstance = myChart;
+    const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return (d.getMonth() + 1) + '/' + d.getDate(); });
+    const option = {
+        backgroundColor: 'transparent',
+        tooltip: { trigger: 'axis', backgroundColor: '#1e293b', borderColor: '#334155', textStyle: { color: '#f1f5f9' } },
+        grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+        xAxis: { type: 'category', data: days, axisLine: { lineStyle: { color: '#334155' } } },
+        yAxis: { type: 'value', splitLine: { lineStyle: { color: '#1e293b' } }, axisLine: { show: false } },
+        series: [{
+            name: '票房收入',
+            type: 'line',
+            smooth: true,
+            data: Array(7).fill(0).map(() => Math.round(50000 + Math.random() * 100000)),
+            itemStyle: { color: '#22d3ee' },
+            areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: 'rgba(34, 211, 238, 0.3)' },
+                { offset: 1, color: 'rgba(34, 211, 238, 0)' }
+            ]) }
+        }]
+    };
+    myChart.setOption(option);
+    window.addEventListener('resize', () => myChart.resize());
+}
+
+// ======================== Initialization ========================
+function initAll() {
+    loadDashboard();
+    initDashboardCharts();
+}
+
+let _typeDropdownOpen = false;
+function toggleTypeDropdown() {
+    const menu = document.getElementById('play-type-menu');
+    _typeDropdownOpen = !_typeDropdownOpen;
+    menu.style.display = _typeDropdownOpen ? 'block' : 'none';
+}
+function selectType(el, value) {
+    document.querySelectorAll('.dropdown-item').forEach(i => i.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('play-type-filter').value = value;
+    document.getElementById('play-type-btn').childNodes[0].textContent = value || '全部分类';
+    toggleTypeDropdown();
+    renderPlayCards();
+}
+document.addEventListener('click', function(e) {
+    if (_typeDropdownOpen && !e.target.closest('.dropdown-wrap')) {
+        document.getElementById('play-type-menu').style.display = 'none';
+        _typeDropdownOpen = false;
+    }
+});
+// ======================== Counter Sale ========================
+const csState = { customer: null, play: null, schedule: null, seats: [], tickets: [] };
+const CS_MAX_SEATS = 6;
+
+function openCounterSale() {
+    csState.customer = null; csState.play = null; csState.schedule = null; csState.seats = []; csState.tickets = [];
+    document.getElementById('csCustomerSearch').value = '';
+    document.getElementById('csCustomerList').innerHTML = '';
+    document.getElementById('csNewCustomerForm').style.display = 'none';
+    document.getElementById('csNextBtn0').disabled = true;
+    document.getElementById('csNextBtn0').textContent = '请先选择客户 →';
+    csGoStep(0);
+    openModal('counter-sale-modal');
+    csSearchCustomer();
+}
+
+async function closeCounterSale() {
+    for (const s of csState.seats) {
+        await api.ticket.unlock(s.id);
+    }
+    csState.seats = [];
+    csState.customer = null;
+    csState.play = null;
+    csState.schedule = null;
+    csState.tickets = [];
+    closeModal('counter-sale-modal');
+}
+
+function csGoStep(n) {
+    document.querySelectorAll('.wizard-step').forEach(el => el.classList.remove('active'));
+    document.getElementById('csStep' + n).classList.add('active');
+    document.querySelectorAll('#counterSteps .step-dot').forEach(el => {
+        el.classList.remove('active', 'done');
+        const s = parseInt(el.dataset.step);
+        if (s === n) el.classList.add('active');
+        else if (s < n) el.classList.add('done');
+    });
+    if (n === 1) { document.getElementById('csStep0').classList.remove('active'); csLoadPlays(); }
+    if (n === 2) { document.getElementById('csStep1').classList.remove('active'); csRenderSeats(); }
+    if (n === 3) { document.getElementById('csStep2').classList.remove('active'); csShowConfirm(); }
+}
+
+async function csSearchCustomer() {
+    const q = document.getElementById('csCustomerSearch').value.toLowerCase();
+    const res = await api.customer.list();
+    let list = res.data || [];
+    if (q) list = list.filter(c => (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q));
+    const guestSelected = csState.customer && csState.customer.isGuest;
+    let guestHtml = `<div class="counter-customer-card${guestSelected ? ' selected' : ''}" onclick="csSelectGuest(this)">
+        <div><div class="text-sm text-white font-medium">🧑 散客（无需注册）</div><div class="text-xs text-slate-400">直接购票，不记录客户信息</div></div>
+        <div><span class="text-xs text-cyan-400">${guestSelected ? '✓ 已选' : '选择'}</span></div>
+    </div>`;
+    const el = document.getElementById('csCustomerList');
+    if (list.length === 0) {
+        el.innerHTML = guestHtml;
+        return;
+    }
+    el.innerHTML = guestHtml + list.map(c => `<div class="counter-customer-card${csState.customer && !csState.customer.isGuest && csState.customer.id === c.id ? ' selected' : ''}" onclick="csSelectCustomer(${c.id}, '${c.name}', '${c.phone || ''}', this)">
+        <div><div class="text-sm text-white font-medium">${c.name}</div><div class="text-xs text-slate-400">${c.phone || '-'}</div></div>
+        <div><span class="text-xs text-cyan-400">${csState.customer && !csState.customer.isGuest && csState.customer.id === c.id ? '✓ 已选' : '选择'}</span></div>
+    </div>`).join('');
+}
+
+async function csSelectGuest(el) {
+    const guests = (await api.customer.list()).data || [];
+    let guest = guests.find(c => c.name === '散客' || c.name === 'walk-in');
+    if (!guest) {
+        const r = await api.customer.register({ name: '散客', phone: '00000000000', password: '123456', username: 'guest_' + Date.now() });
+        if (r.resCode !== 10000) { alert('创建散客账号失败'); return; }
+        const updated = (await api.customer.list()).data || [];
+        guest = updated.find(c => c.name === '散客');
+        if (!guest) { alert('创建散客账号失败'); return; }
+    }
+    csState.customer = { id: guest.id, name: '散客', phone: guest.phone || '-', isGuest: true };
+    document.querySelectorAll('.counter-customer-card').forEach(e => e.classList.remove('selected'));
+    if (el) el.classList.add('selected');
+    document.getElementById('csNextBtn0').disabled = false;
+    document.getElementById('csNextBtn0').textContent = '已选：散客 →';
+    document.getElementById('csNewCustomerForm').style.display = 'none';
+}
+
+function csSelectCustomer(id, name, phone, el) {
+    csState.customer = { id, name, phone, isGuest: false };
+    document.querySelectorAll('.counter-customer-card').forEach(e => e.classList.remove('selected'));
+    if (el) el.classList.add('selected');
+    document.getElementById('csNextBtn0').disabled = false;
+    document.getElementById('csNextBtn0').textContent = '已选：' + name + ' →';
+    document.getElementById('csNewCustomerForm').style.display = 'none';
+}
+
+function csShowNewCustomerForm() {
+    document.getElementById('csNewCustomerForm').style.display = 'block';
+    document.getElementById('csNewName').value = '';
+    document.getElementById('csNewPhone').value = '';
+    document.getElementById('csNewPwd').value = '';
+    document.getElementById('csNewEmail').value = '';
+}
+
+async function csCreateCustomer() {
+    const name = document.getElementById('csNewName').value.trim();
+    const phone = document.getElementById('csNewPhone').value.trim();
+    if (!name || !phone) { alert('姓名和手机号为必填'); return; }
+    const pwd = document.getElementById('csNewPwd').value.trim() || '123456';
+    const email = document.getElementById('csNewEmail').value.trim();
+    const res = await api.customer.register({ name, phone, password: pwd, email, username: phone });
+    if (res.resCode === 10000) {
+        const listRes = await api.customer.list();
+        const customers = (listRes.data || []).filter(c => c.phone === phone);
+        if (customers.length > 0) {
+            const c = customers[0];
+            csState.customer = { id: c.id, name: c.name, phone: c.phone };
+        } else {
+            csState.customer = { id: null, name, phone };
+        }
+        document.getElementById('csNewCustomerForm').style.display = 'none';
+        document.getElementById('csNextBtn0').disabled = false;
+        document.getElementById('csNextBtn0').textContent = '已选：' + name + ' →';
+        await csSearchCustomer();
+    } else {
+        alert(res.resMsg || '创建失败');
+    }
+}
+
+async function csLoadPlays() {
+    const res = await api.play.list();
+    const plays = res.data || [];
+    const el = document.getElementById('csPlayList');
+    el.innerHTML = plays.map(p => `<button class="px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${csState.play && csState.play.id === p.id ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-slate-800 border-slate-600 text-slate-300 hover:border-slate-500'}" onclick="csSelectPlay(${p.id}, '${p.name}', this)">${p.name}</button>`).join('');
+    if (csState.play) csSelectPlay(csState.play.id, csState.play.name);
+}
+
+async function csSelectPlay(playId, playName, btnEl) {
+    csState.play = { id: playId, name: playName };
+    csState.schedule = null;
+    csState.seats = [];
+    document.querySelectorAll('#csPlayList button').forEach(b => {
+        b.className = 'px-4 py-2 rounded-lg text-sm font-medium border transition-colors bg-slate-800 border-slate-600 text-slate-300 hover:border-slate-500';
+    });
+    if (btnEl) btnEl.className = 'px-4 py-2 rounded-lg text-sm font-medium border transition-colors bg-cyan-500/20 border-cyan-400 text-cyan-300';
+    const res = await api.schedule.list(playId, '');
+    const schedules = (res.data || []).filter(s => s.status < 3);
+    const scheduleContainer = document.getElementById('csScheduleList');
+    if (schedules.length === 0) {
+        scheduleContainer.innerHTML = '<p class="text-xs text-slate-500">该剧目暂无可用场次</p>';
+        return;
+    }
+    scheduleContainer.innerHTML = schedules.map(s => `<div class="counter-schedule-card" onclick="csSelectSchedule(${s.id}, '${s.studioName || '演出厅'}', ${s.price || 0}, '${formatDate(s.showTime)}', this)">
+        <div class="flex justify-between items-center">
+            <div><div class="text-sm text-white font-medium">${s.studioName || '演出厅'}</div><div class="text-xs text-slate-400">${formatDate(s.showTime)}</div></div>
+            <div class="text-sm font-bold text-amber-400">￥${s.price || 0}</div>
+        </div>
+    </div>`).join('');
+    document.getElementById('csNextBtn1').disabled = true;
+    document.getElementById('csNextBtn1').textContent = '请先选择场次 →';
+}
+
+function csSelectSchedule(scheduleId, studioName, price, showTime, el) {
+    csState.schedule = { id: scheduleId, studioName, price, showTime };
+    csState.seats = [];
+    document.querySelectorAll('.counter-schedule-card').forEach(e => e.classList.remove('selected'));
+    if (el) el.classList.add('selected');
+    document.getElementById('csNextBtn1').disabled = false;
+    document.getElementById('csNextBtn1').textContent = '已选：' + showTime + ' →';
+}
+
+async function csRenderSeats() {
+    if (!csState.schedule) return;
+    document.getElementById('csS2Play').textContent = csState.play ? csState.play.name : '--';
+    document.getElementById('csS2Studio').textContent = csState.schedule.studioName;
+    document.getElementById('csS2Time').textContent = csState.schedule.showTime;
+    const res = await api.ticket.listBySchedule(csState.schedule.id);
+    const tickets = res.data || [];
+    csState.tickets = tickets;
+    const maxRow = Math.max(...tickets.map(t => t.seatRow || 0), 0);
+    const maxCol = Math.max(...tickets.map(t => t.seatCol || 0), 0);
+    if (maxRow < 1 || maxCol < 1) {
+        document.getElementById('csSeatMap').innerHTML = '<p class="text-slate-500">暂无座位数据</p>';
+        return;
+    }
+    let html = '';
+    for (let r = 1; r <= maxRow; r++) {
+        html += '<div class="flex justify-center gap-1 mb-1">';
+        html += `<span class="w-5 text-right text-[10px] text-slate-600 flex items-center justify-end">${r}</span>`;
+        for (let c = 1; c <= maxCol; c++) {
+            const ticket = tickets.find(t => t.seatRow === r && t.seatCol === c);
+            const isSelected = csState.seats.some(s => s.id === (ticket && ticket.id));
+            if (!ticket) {
+                html += `<div class="seat-cell" style="visibility:hidden;">${c}</div>`;
+            } else if (ticket.status === 1) {
+                const sel = isSelected ? ' seat-selected' : '';
+                html += `<div class="seat-cell seat-available cursor-pointer${sel}" onclick="csToggleSeat(${ticket.id}, this)" title="${r}排${c}座">${c}</div>`;
+            } else {
+                const cls = ticket.status === 2 ? 'seat-locked' : 'seat-sold';
+                html += `<div class="seat-cell ${cls}" title="${r}排${c}座">${c}</div>`;
+            }
+        }
+        html += '</div>';
+    }
+    document.getElementById('csSeatMap').innerHTML = html;
+    document.getElementById('csSeatCount').textContent = csState.seats.length;
+}
+
+async function csToggleSeat(ticketId, el) {
+    const idx = csState.seats.findIndex(s => s.id === ticketId);
+    if (idx >= 0) {
+        const res = await api.ticket.unlock(ticketId);
+        if (res && res.resCode === 10000) {
+            csState.seats.splice(idx, 1);
+            el.classList.remove('seat-selected');
+            el.classList.add('seat-available');
+        }
+    } else {
+        if (csState.seats.length >= CS_MAX_SEATS) { alert('最多选择' + CS_MAX_SEATS + '个座位'); return; }
+        const res = await api.ticket.lock(ticketId);
+        if (res && res.resCode === 10000) {
+            const ticket = csState.tickets.find(t => t.id === ticketId);
+            if (!ticket) return;
+            csState.seats.push({ id: ticketId, row: ticket.seatRow, col: ticket.seatCol, price: ticket.price });
+            el.classList.remove('seat-available');
+            el.classList.add('seat-selected');
+        } else {
+            alert('该座位已被其他用户锁定或已售出');
+            await csRenderSeats();
+            return;
+        }
+    }
+    document.getElementById('csSeatCount').textContent = csState.seats.length;
+}
+
+function csShowConfirm() {
+    const c = csState.customer;
+    const customerLabel = c ? (c.isGuest ? '散客（无需登记）' : c.name + ' (' + c.phone + ')') : '--';
+    document.getElementById('csS3Customer').textContent = customerLabel;
+    document.getElementById('csS3Employee').textContent = employee.name + ' (' + employee.jobId + ')';
+    document.getElementById('csS3Play').textContent = csState.play ? csState.play.name : '--';
+    document.getElementById('csS3Time').textContent = csState.schedule ? csState.schedule.showTime : '--';
+    const seatLabels = csState.seats.map(s => String.fromCharCode(64 + parseInt(s.row)) + s.col + '座').join('、');
+    document.getElementById('csS3Seats').textContent = seatLabels || '--';
+    document.getElementById('csS3Count').textContent = csState.seats.length + ' 张';
+    const total = csState.seats.reduce((sum, s) => sum + (parseFloat(s.price) || 0), 0);
+    document.getElementById('csS3Total').textContent = '￥' + total.toFixed(2);
+}
+
+async function csConfirmSale() {
+    if (csState.seats.length === 0) { alert('请选择座位'); return; }
+    const btn = document.getElementById('csConfirmBtn');
+    btn.disabled = true;
+    btn.textContent = '提交中...';
+    try {
+        const ids = csState.seats.map(s => s.id).join(',');
+        const res = await api.request(API_BASE + '/TicketServlet', {
+            action: 'buy',
+            ticketIds: ids,
+            customerId: csState.customer.id,
+            employeeId: employee.id,
+            type: 0
+        });
+        if (res && res.resCode === 10000) {
+            alert('购票成功！' + csState.seats.length + '张票已出票。');
+            closeCounterSale();
+            loadSales();
+        } else {
+            alert(res ? res.resMsg : '购票失败');
+        }
+    } catch (e) {
+        alert('网络异常，购票失败');
+    }
+    btn.disabled = false;
+    btn.textContent = '✅ 确认购票';
+}
+
+window.onload = initAll;
+</script>
+</body>
+</html>

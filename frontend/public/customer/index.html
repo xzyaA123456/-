@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>剧院票务管理系统 - 用户购票</title>
+    <script src="https://modao.cc/agent-py/static/source/js/tailwindcss.js"></script>
+    <script src="https://modao.cc/agent-py/static/source/js/iconify-icon.min.js"></script>
+    <link rel="stylesheet" href="/css/theater.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .dropdown-item {
+            padding: 6px 14px; border-radius: 4px; font-size: 13px;
+            cursor: pointer; color: #94a3b8; display: block;
+        }
+        .dropdown-item:hover { background: rgba(34,211,238,0.1); color: #22d3ee; }
+        .dropdown-item.active { background: rgba(34,211,238,0.15); color: #22d3ee; }
+
+        .search-pill {
+            display: flex; align-items: center; gap: 8px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid #334155;
+            border-radius: 999px;
+            padding: 4px 16px 4px 4px;
+            transition: border-color 0.2s;
+            flex: 1; max-width: 320px;
+        }
+        .search-pill:focus-within { border-color: #22d3ee; }
+        .search-pill input {
+            background: transparent; border: none; outline: none;
+            color: #e2e8f0; font-size: 13px; flex: 1;
+        }
+        .search-pill input::placeholder { color: #475569; }
+        .search-pill .search-icon {
+            width: 32px; height: 32px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: #64748b;
+        }
+
+        .items-stretch { width: 1200px; }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .skeleton-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 16px;
+        }
+        .skeleton-card {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 14px; overflow: hidden;
+        }
+        .skeleton-card .sk-poster {
+            height: 130px;
+            background: linear-gradient(90deg, rgba(51,65,85,0.3) 25%, rgba(71,85,105,0.3) 50%, rgba(51,65,85,0.3) 75%);
+            background-size: 200% 100%; animation: shimmer 1.5s infinite;
+        }
+        .skeleton-card .sk-body { padding: 12px 14px; }
+        .skeleton-card .sk-line {
+            height: 12px; background: rgba(51,65,85,0.4); border-radius: 4px; margin-bottom: 8px;
+        }
+        .skeleton-card .sk-line:last-child { width: 60%; }
+
+        .play-card-overlay {
+            position: absolute; inset: 0;
+            background: linear-gradient(to top, rgba(2,6,23,0.85) 0%, rgba(2,6,23,0.2) 60%, transparent 100%);
+            display: flex; align-items: flex-end;
+            padding: 16px 14px; opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .play-card:hover .play-card-overlay { opacity: 1; }
+        .play-card .poster { position: relative; }
+    </style>
+</head>
+<body>
+
+<div class="absolute top-0 right-0 w-[500px] h-[500px] bg-cyan-600/10 blur-[120px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="absolute bottom-0 left-0 w-[300px] h-[300px] bg-indigo-600/10 blur-[100px] rounded-full pointer-events-none" style="position:fixed;"></div>
+
+<div class="customer-header">
+    <a href="index.html" class="brand">
+        <iconify-icon icon="solar:planet-3-bold-duotone"></iconify-icon>
+        TTMS<span>智脑</span>
+    </a>
+    <div class="customer-nav">
+        <a href="index.html" class="active">首页</a>
+        <a href="booking.html">在线购票</a>
+        <a href="ranking.html">榜单</a>
+        <a href="orders.html">我的订单</a>
+        <a href="profile.html">个人中心</a>
+        <span class="user-name" id="userName"></span>
+        <a href="#" id="logoutBtn">退出</a>
+        <a href="contact.html">联系</a>
+    </div>
+</div>
+
+<div class="customer-page">
+    <div class="flex gap-6 items-stretch mb-8" id="welcomeBanner">
+        <div class="banner flex-1">
+            <div class="banner-icon cyan">
+                <iconify-icon icon="solar:planet-3-bold-duotone" style="font-size:28px;color:#fff;"></iconify-icon>
+            </div>
+            <div class="banner-info">
+                <h3>欢迎回来, <span id="welcomeName">用户</span></h3>
+                <p>探索精彩剧目，享受视听盛宴</p>
+            </div>
+        </div>
+        <div class="glass-card p-4 rounded-xl flex items-center gap-4" style="min-width:180px;">
+            <div class="p-2 bg-cyan-500/10 rounded-lg text-cyan-400">
+                <iconify-icon icon="solar:calendar-mark-bold-duotone" style="font-size:22px;"></iconify-icon>
+            </div>
+            <div>
+                <div class="text-xs text-slate-400">今日演出</div>
+                <div class="text-xl font-bold text-white" id="todayCount">-</div>
+            </div>
+        </div>
+        <div class="glass-card p-4 rounded-xl flex items-center gap-4" style="min-width:140px;">
+            <div class="p-2 bg-purple-500/10 rounded-lg text-purple-400">
+                <iconify-icon icon="solar:clapperboard-play-bold-duotone" style="font-size:22px;"></iconify-icon>
+            </div>
+            <div>
+                <div class="text-xs text-slate-400">总剧目</div>
+                <div class="text-xl font-bold text-white" id="playCount">-</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="search-bar">
+        <div class="dropdown-wrap" style="position:relative;">
+            <button class="bg-slate-900 border border-slate-700 rounded-full px-4 py-1.5 text-sm text-slate-300 outline-none flex items-center gap-1.5" id="type-btn" onclick="toggleTypeDropdown()">全部类型 <iconify-icon icon="solar:alt-arrow-down-linear" class="text-xs"></iconify-icon></button>
+            <div class="dropdown-menu" id="type-menu" style="display:none;background:#1e293b;border:1px solid #334155;border-radius:8px;padding:4px;z-index:9999;min-width:130px;box-shadow:0 8px 24px rgba(0,0,0,0.4);">
+                <div class="dropdown-item" data-value="" onclick="selectTypeFromMenu(this)">全部类型</div>
+                <div class="dropdown-item" data-value="话剧" onclick="selectTypeFromMenu(this)">话剧</div>
+                <div class="dropdown-item" data-value="舞剧" onclick="selectTypeFromMenu(this)">舞剧</div>
+                <div class="dropdown-item" data-value="歌剧" onclick="selectTypeFromMenu(this)">歌剧</div>
+                <div class="dropdown-item" data-value="芭蕾舞剧" onclick="selectTypeFromMenu(this)">芭蕾舞剧</div>
+                <div class="dropdown-item" data-value="音乐会" onclick="selectTypeFromMenu(this)">音乐会</div>
+            </div>
+            <input type="hidden" id="typeFilter" value="">
+        </div>
+        <div class="search-pill">
+            <div class="search-icon"><iconify-icon icon="solar:magnifer-linear"></iconify-icon></div>
+            <input type="text" id="searchPlay" placeholder="搜索剧目名称..." onkeyup="if(event.keyCode===13) loadPlays()">
+        </div>
+        <button class="btn btn-primary" onclick="loadPlays()">搜索</button>
+        <span id="currentTime" style="margin-left:auto;color:#64748b;font-size:13px;white-space:nowrap;"></span>
+    </div>
+
+    <div class="flex items-center justify-between mb-6">
+        <h2 class="section-title" style="margin-bottom:0;">热门剧目</h2>
+        <a href="booking.html" class="text-sm text-cyan-400 hover:text-cyan-300 transition-colors" style="text-decoration:none;">
+            查看全部 <iconify-icon icon="solar:arrow-right-linear" style="font-size:12px;"></iconify-icon>
+        </a>
+    </div>
+    <div class="play-grid" id="playsGrid"></div>
+</div>
+
+<div class="modal-overlay" id="scheduleModal" onclick="closeModalOnBackdrop(event, 'scheduleModal')">
+    <div class="modal-box wide" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3 id="scheduleModalTitle">选择场次</h3>
+            <button class="modal-close" onclick="hideModal('scheduleModal')"><iconify-icon icon="solar:close-circle-linear" style="font-size:24px;"></iconify-icon></button>
+        </div>
+        <div id="scheduleList" class="schedule-list"></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="seatsModal" onclick="closeModalOnBackdrop(event, 'seatsModal')">
+    <div class="modal-box wide" onclick="event.stopPropagation()" style="max-height:85vh;overflow:hidden;display:flex;flex-direction:column;">
+        <div class="modal-header" style="flex-shrink:0;">
+            <h3 id="seatsModalTitle">选择座位</h3>
+            <button class="modal-close" onclick="hideModal('seatsModal')"><iconify-icon icon="solar:close-circle-linear" style="font-size:24px;"></iconify-icon></button>
+        </div>
+        <div class="seat-section" style="flex:1;min-height:0;overflow-y:auto;">
+            <div class="stage-label">—— 舞 台 ——</div>
+            <div class="seat-map" id="seatMap"></div>
+            <div class="seat-legend" style="margin-top:16px;">
+                <div class="seat-legend-item"><div class="seat available"></div>可选</div>
+                <div class="seat-legend-item"><div class="seat selected"></div>已选</div>
+                <div class="seat-legend-item"><div class="seat locked"></div>已锁定</div>
+                <div class="seat-legend-item"><div class="seat sold"></div>已售出</div>
+            </div>
+        </div>
+        <div style="padding:16px 0 0;text-align:center;border-top:1px solid rgba(30,41,59,0.5);">
+            <p style="color:#94a3b8;margin-bottom:4px;">已选座位: <span id="selectedSeats" style="color:#22d3ee;font-weight:600;">0</span> 座</p>
+            <p style="color:#94a3b8;margin-bottom:12px;">总金额: <span id="totalPrice" style="color:#fca5a5;font-weight:700;">0</span> 元</p>
+            <button class="btn btn-primary" onclick="confirmOrder()">确认购票</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="ordersModal" onclick="closeModalOnBackdrop(event, 'ordersModal')">
+    <div class="modal-box wide" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3 style="margin:0;">我的订单</h3>
+            <button class="modal-close" onclick="hideModal('ordersModal')"><iconify-icon icon="solar:close-circle-linear" style="font-size:24px;"></iconify-icon></button>
+        </div>
+        <div id="ordersList"></div>
+    </div>
+</div>
+
+<footer class="customer-footer">
+    <p>TTMS剧院票务管理系统 · 全栈智脑</p>
+</footer>
+
+<script src="/js/api.js"></script>
+<script>
+    const customer = JSON.parse(sessionStorage.getItem('customer') || '{}');
+    document.getElementById('userName').textContent = customer.name || '用户';
+    document.getElementById('welcomeName').textContent = customer.name || '用户';
+    if (!customer.id) window.location.href = 'login.html';
+
+    let currentSchedule = null;
+    let selectedSeats = [];
+    let tickets = [];
+
+    function updateTime() {
+        const now = new Date();
+        document.getElementById('currentTime').textContent = now.toLocaleString('zh-CN', { hour12: false });
+    }
+    setInterval(updateTime, 1000);
+    updateTime();
+
+    const PLAY_POSTER_MAP = {
+        'Dream of Red Chamber': 'https://tse2-mm.cn.bing.net/th/id/OIP-C.G3XGrcFYcAHZtJ3OrCl2zAHaKX?o=7rm=3&rs=1&pid=ImgDetMain&o=7&rm=3',
+        'Swan Lake': 'https://ts3.tc.mm.bing.net/th/id/OIP-C.TNOu7rhHCOZKUsQKTBDd7gHaNK?rs=1&pid=ImgDetMain&o=7&rm=3',
+        'Carmen': 'https://ts2.tc.mm.bing.net/th/id/OIP-C.hQQaPGda1LK4WHO0LtlOxAHaKX?rs=1&pid=ImgDetMain&o=7&rm=3',
+        'Butterfly Lovers': 'https://so1.360tres.com/t010148ea9cbe0798b4.jpg'
+    };
+
+    function renderSkeletons(count) {
+        return '<div class="skeleton-grid">' + Array(count).fill(0).map(() => `
+            <div class="skeleton-card">
+                <div class="sk-poster"></div>
+                <div class="sk-body">
+                    <div class="sk-line"></div>
+                    <div class="sk-line"></div>
+                </div>
+            </div>`).join('') + '</div>';
+    }
+
+    async function loadStats() {
+        try {
+            const [playRes, schedRes] = await Promise.all([
+                api.play.list('', ''),
+                api.schedule.list('', '')
+            ]);
+            const plays = playRes.data || [];
+            const schedules = schedRes.data || [];
+            const today = new Date();
+            const todayStr = today.toISOString().slice(0, 10);
+            const todayShows = schedules.filter(s => {
+                const st = s.showTime || '';
+                return st.startsWith(todayStr) && s.status !== undefined && s.status < 3;
+            });
+            document.getElementById('todayCount').textContent = todayShows.length + ' 场';
+            document.getElementById('playCount').textContent = plays.filter(p => p.status === 1).length;
+        } catch (e) {
+            document.getElementById('todayCount').textContent = '-';
+            document.getElementById('playCount').textContent = '-';
+        }
+    }
+
+    let _typeOpen = false;
+    function toggleTypeDropdown() {
+        _typeOpen = !_typeOpen;
+        const menu = document.getElementById('type-menu');
+        if (_typeOpen) {
+            const rect = document.getElementById('type-btn').getBoundingClientRect();
+            menu.style.position = 'fixed';
+            menu.style.top = (rect.bottom + 4) + 'px';
+            menu.style.left = rect.left + 'px';
+            menu.style.display = 'block';
+            document.body.appendChild(menu);
+        } else {
+            menu.style.display = 'none';
+        }
+    }
+    function selectTypeFromMenu(el) {
+        document.querySelectorAll('#type-menu .dropdown-item').forEach(i => i.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('typeFilter').value = el.getAttribute('data-value');
+        document.getElementById('type-btn').childNodes[0].textContent = el.textContent;
+        _typeOpen = false;
+        document.getElementById('type-menu').style.display = 'none';
+        loadPlays();
+    }
+    document.addEventListener('click', function(e) {
+        if (_typeOpen && !e.target.closest('#type-menu') && e.target.id !== 'type-btn' && !e.target.closest('.dropdown-wrap')) {
+            document.getElementById('type-menu').style.display = 'none';
+            _typeOpen = false;
+        }
+    });
+    function selectType(el) {
+        document.querySelectorAll('#typeMenu .type-item').forEach(item => item.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('typeFilter').value = el.getAttribute('data-value');
+        loadPlays();
+    }
+
+    async function loadTypes() {
+        const res = await api.play.list();
+        const types = [...new Set((res.data || []).map(p => p.type).filter(Boolean))];
+        const menu = document.getElementById('type-menu');
+        menu.innerHTML = '<div class="dropdown-item" data-value="" onclick="selectTypeFromMenu(this)">全部类型</div>' +
+            types.sort().map(t => `<div class="dropdown-item" data-value="${t}" onclick="selectTypeFromMenu(this)">${t}</div>`).join('');
+    }
+    async function loadPlays() {
+        const search = document.getElementById('searchPlay').value;
+        const type = document.getElementById('typeFilter').value;
+        const grid = document.getElementById('playsGrid');
+        grid.innerHTML = renderSkeletons(6);
+
+        const res = await api.play.list(search, type);
+        if (res.data && res.data.length > 0) {
+            const validPlays = res.data.filter(p => p.status === 1);
+            if (validPlays.length > 0) {
+                grid.innerHTML = validPlays.map((p, idx) => {
+                    const posterUrl = p.poster || PLAY_POSTER_MAP[p.name] || '';
+                    const tIcon = typeIcon(p.type);
+                    const posterHtml = posterUrl
+                        ? `<img src="${posterUrl}" alt="${p.name}" title="${posterUrl}" onerror="this.parentElement.innerHTML='${tIcon}'" style="cursor:pointer;" onclick="copyPosterUrl('${posterUrl}')">`
+                        : tIcon;
+
+                    
+                    return `
+                        <div class="play-card" onclick="goToDetail(${p.id})" style="animation:fadeIn 0.4s ease-out ${idx * 0.06}s both;">
+                            <div class="poster">
+                                ${posterHtml}
+                                <div class="play-card-overlay">
+                                    <span class="btn btn-primary btn-sm">立即购票</span>
+                                </div>
+                            </div>
+                            <div class="body">
+                                <h4>${p.name}</h4>
+                                <div class="meta">${p.type || '--'} · ${p.duration || '--'}分钟</div>
+                                <div class="price">￥${p.price}</div>
+                            </div>
+                        </div>`;
+                }).join('');
+            } else {
+                grid.innerHTML = '<div class="empty-state"><iconify-icon icon="solar:videocamera-record-linear" style="font-size:48px;color:#334155;margin-bottom:16px;"></iconify-icon><p>暂无上架剧目</p></div>';
+            }
+        } else {
+            grid.innerHTML = '<div class="empty-state"><iconify-icon icon="solar:magnifer-linear" style="font-size:48px;color:#334155;margin-bottom:16px;"></iconify-icon><p>未找到相关剧目</p></div>';
+        }
+    }
+
+    function typeIcon(t) {
+        return t === '话剧' ? '🎪' : t === '舞剧' ? '💃' : t === '歌剧' ? '🎵' : t === '音乐会' ? '🎻' : t === '影视' ? '🎬' : t === '戏曲' ? '🎎' : t === '儿童剧' ? '🧸' : t === '音乐剧' ? '🎶' : t === '芭蕾舞剧' ? '🩰' : '🎭';
+    }
+    function copyPosterUrl(url) {
+        navigator.clipboard.writeText(url).then(() => { const t = document.createElement('div'); t.style.cssText='position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#1e293b;color:#22d3ee;padding:10px 20px;border-radius:8px;font-size:13px;z-index:9999;border:1px solid #334155;'; t.textContent='海报链接已复制'; document.body.appendChild(t); setTimeout(()=>t.remove(),2000); });
+    }
+    function goToDetail(playId) {
+        window.location.href = 'booking.html?playId=' + playId;
+    }
+
+    async function showSchedules(playId, playName) {
+        const res = await api.schedule.list(playId, '');
+        document.getElementById('scheduleModalTitle').textContent = playName + ' - 选择场次';
+        const list = document.getElementById('scheduleList');
+        if (res.data && res.data.length > 0) {
+            list.innerHTML = res.data.filter(s => s.status < 3).map(s => `
+                <div class="schedule-item">
+                    <div class="info">
+                        <div class="studio">${s.studioName}</div>
+                        <div class="time">${formatDate(s.showTime)}</div>
+                    </div>
+                    <div class="action" style="text-align:right;">
+                        <div class="price">￥${s.price}</div>
+                        <button class="btn btn-primary btn-sm" onclick="showSeats(${s.id}, '${s.studioName}', ${s.price})">选座</button>
+                    </div>
+                </div>
+            `).join('');
+        } else {
+            list.innerHTML = '<p style="text-align:center;color:#64748b;">暂无演出场次</p>';
+        }
+        hideModal('seatsModal');
+        showModal('scheduleModal');
+    }
+
+    async function showSeats(scheduleId, studioName, price) {
+        currentSchedule = { id: scheduleId, studioName, price };
+        selectedSeats = [];
+        const res = await api.ticket.listBySchedule(scheduleId);
+        if (res.data && res.data.length > 0) {
+            tickets = res.data;
+            const maxRow = Math.max(...tickets.map(t => t.seatRow || 0));
+            const maxCol = Math.max(...tickets.map(t => t.seatCol || 0));
+            document.getElementById('seatsModalTitle').textContent = studioName + ' - 选择座位';
+
+            let html = '';
+            for (let i = 1; i <= maxRow; i++) {
+                html += '<div style="display:flex;gap:5px;justify-content:center;margin-bottom:5px;">';
+                html += `<div class="seat" style="background:#1e293b;cursor:default;font-weight:bold;width:25px;border-color:#334155;color:#94a3b8;">${String.fromCharCode(64 + i)}</div>`;
+                for (let j = 1; j <= maxCol; j++) {
+                    const ticket = tickets.find(t => t.seatRow === i && t.seatCol === j);
+                    if (ticket) {
+                        const statusClass = ticket.status === 1 ? 'available' : ticket.status === 2 ? 'locked' : 'sold';
+                        html += `<div class="seat ${statusClass}" data-id="${ticket.id}" data-row="${i}" data-col="${j}" onclick="toggleSeat(this, ${ticket.id})">${j}</div>`;
+                    } else {
+                        html += '<div class="seat" style="visibility:hidden;"></div>';
+                    }
+                }
+                html += '</div>';
+            }
+            document.getElementById('seatMap').innerHTML = html;
+        }
+        hideModal('scheduleModal');
+        showModal('seatsModal');
+        updateSelectedInfo();
+    }
+
+    function toggleSeat(el, ticketId) {
+        if (el.classList.contains('sold') || el.classList.contains('locked')) return;
+        if (el.classList.contains('selected')) {
+            el.classList.remove('selected');
+            el.classList.add('available');
+            selectedSeats = selectedSeats.filter(s => s.id !== ticketId);
+        } else {
+            el.classList.remove('available');
+            el.classList.add('selected');
+            selectedSeats.push({ id: ticketId, row: el.dataset.row, col: el.dataset.col });
+        }
+        updateSelectedInfo();
+    }
+
+    function updateSelectedInfo() {
+        document.getElementById('selectedSeats').textContent = selectedSeats.length;
+        document.getElementById('totalPrice').textContent = (selectedSeats.length * currentSchedule.price).toFixed(2);
+    }
+
+    async function confirmOrder() {
+        if (selectedSeats.length === 0) { alert('请选择座位'); return; }
+        const res = await api.ticket.buy(selectedSeats.map(s => s.id), customer.id, 1);
+        alert(res.resMsg);
+        if (res.resCode === 10000) { hideModal('seatsModal'); loadPlays(); }
+    }
+
+    async function loadOrdersModal() {
+        const res = await api.sale.listByCustomer(customer.id);
+        const list = document.getElementById('ordersList');
+        if (res.data && res.data.length > 0) {
+            list.innerHTML = res.data.map(s => `
+                <div class="card" style="margin-bottom:15px;">
+                    <div class="order-header">
+                        <span class="order-no">订单号: ${s.id}${s.overdue ? ' ⏰' : ''}</span>
+                        <span class="badge badge-${s.status === 1 ? 'emerald' : 'rose'}">${getStatusText(s.status, 'sale')}</span>
+                    </div>
+                    <div class="order-details">
+                        <div class="detail-item">金额: <span class="val" style="color:#fca5a5;">￥${s.totalMoney}</span></div>
+                        <div class="detail-item">时间: <span class="val">${formatDate(s.saleTime)}</span></div>
+                    </div>
+                    ${s.status === 1 && !s.overdue ? '<div class="order-footer"><button class="btn btn-danger btn-sm" onclick="refundOrder(' + s.id + ')">申请退款</button></div>' : ''}
+                </div>
+            `).join('');
+        } else {
+            list.innerHTML = '<p style="text-align:center;color:#64748b;">暂无订单</p>';
+        }
+        showModal('ordersModal');
+    }
+
+    async function refundOrder(saleId) {
+        if (!confirm('确认退款?')) return;
+        const res = await api.sale.refund(saleId);
+        alert(res.resMsg);
+        if (res.resCode === 10000) loadOrdersModal();
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await api.customer.logout();
+        sessionStorage.removeItem('customer');
+        window.location.href = 'login.html';
+    });
+
+    loadTypes();
+    loadPlays();
+    loadStats();
+</script>
+</body>
+</html>

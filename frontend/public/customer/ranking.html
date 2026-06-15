@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>榜单 - 剧院票务管理系统</title>
+    <script src="https://modao.cc/agent-py/static/source/js/tailwindcss.js"></script>
+    <script src="https://modao.cc/agent-py/static/source/js/iconify-icon.min.js"></script>
+    <link rel="stylesheet" href="/css/theater.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .ranking-period { display: flex; gap: 10px; margin-bottom: 20px; }
+        .ranking-period button {
+            padding: 8px 20px; border: 1px solid #334155; border-radius: 8px;
+            background: rgba(15, 23, 42, 0.6); color: #94a3b8; cursor: pointer;
+            transition: all 0.25s; font-size: 14px;
+        }
+        .ranking-period button.active { background: #22d3ee; color: #0f172a; border-color: #22d3ee; font-weight: 600; }
+        .ranking-period button:hover:not(.active) { border-color: #22d3ee; color: #22d3ee; }
+
+        .ranking-number {
+            width: 36px; height: 36px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 16px; flex-shrink: 0;
+            background: rgba(51, 65, 85, 0.5); color: #64748b;
+        }
+        .ranking-item:nth-child(1) .ranking-number { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; font-size: 18px; }
+        .ranking-item:nth-child(2) .ranking-number { background: linear-gradient(135deg, #94a3b8, #64748b); color: #fff; font-size: 17px; }
+        .ranking-item:nth-child(3) .ranking-number { background: linear-gradient(135deg, #a855f7, #9333ea); color: #fff; font-size: 16px; }
+        .ranking-meta { font-size: 12px; color: #64748b; display: flex; gap: 12px; flex-wrap: wrap; }
+        .ranking-empty { text-align: center; padding: 60px 20px; color: #64748b; background: rgba(15, 23, 42, 0.6); border-radius: 12px; border: 1px solid rgba(51, 65, 85, 0.5); }
+        .review-btn {
+            margin-top: 8px; padding: 5px 16px; border-radius: 6px;
+            background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.25);
+            color: #22d3ee; font-size: 12px; cursor: pointer; transition: all 0.2s;
+        }
+        .review-btn:hover { background: rgba(34,211,238,0.2); border-color: #22d3ee; }
+        .review-modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(6px);
+            display: none; align-items: center; justify-content: center; z-index: 9999;
+        }
+        .review-modal-overlay.show { display: flex; }
+        .review-modal-box {
+            background: rgba(15,23,42,0.95); border: 1px solid rgba(51,65,85,0.5);
+            border-radius: 16px; width: 90%; max-width: 560px; padding: 24px 28px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4); display: flex; flex-direction: column;
+            max-height: 80vh;
+        }
+        .review-modal-box h3 { font-size: 18px; color: #f1f5f9; margin-bottom: 2px; }
+        .review-modal-box .sub { font-size: 13px; color: #64748b; margin-bottom: 16px; }
+        .review-modal-box .avg-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 10px 14px; background: rgba(15,23,42,0.5); border-radius: 10px; }
+        .review-modal-box .avg-row .avg-stars { color: #f59e0b; font-size: 18px; }
+        .review-modal-box .avg-row .avg-text { font-size: 14px; color: #e2e8f0; font-weight: 600; }
+        .review-modal-box .avg-row .avg-count { font-size: 12px; color: #64748b; }
+        .review-list { overflow-y: auto; flex: 1; margin-bottom: 16px; max-height: 300px; }
+        .review-list::-webkit-scrollbar { width: 5px; }
+        .review-list::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        .review-item { padding: 12px 0; border-bottom: 1px solid rgba(30,41,59,0.5); }
+        .review-item:last-child { border-bottom: none; }
+        .review-item .reviewer { font-size: 13px; color: #94a3b8; margin-bottom: 4px; }
+        .review-item .reviewer .r-stars { color: #f59e0b; margin-left: 8px; }
+        .review-item .review-text { font-size: 14px; color: #e2e8f0; line-height: 1.5; }
+        .review-item .review-time { font-size: 11px; color: #475569; margin-top: 4px; }
+        .review-divider { height: 1px; background: rgba(51,65,85,0.4); margin-bottom: 16px; }
+        .stars { display: flex; gap: 6px; margin-bottom: 14px; justify-content: center; }
+        .stars .star { font-size: 30px; cursor: pointer; color: #334155; transition: color 0.2s; }
+        .stars .star.active { color: #f59e0b; }
+        .stars .star:hover { color: #f59e0b; }
+        .review-modal-box textarea {
+            width: 100%; padding: 10px 14px; border: 1px solid #334155; border-radius: 10px;
+            background: rgba(15,23,42,0.6); color: #e2e8f0; font-size: 14px;
+            resize: none; min-height: 70px; box-sizing: border-box;
+            outline: none; transition: border-color 0.2s;
+        }
+        .review-modal-box textarea:focus { border-color: #22d3ee; }
+        .review-modal-box .review-actions { display: flex; gap: 10px; margin-top: 14px; justify-content: flex-end; }
+        .review-modal-box .review-actions button { padding: 8px 22px; border-radius: 10px; font-size: 14px; cursor: pointer; border: none; transition: all 0.2s; }
+        .review-modal-box .review-actions .btn-submit { background: linear-gradient(135deg, #22d3ee, #06b6d4); color: #fff; font-weight: 600; }
+        .review-modal-box .review-actions .btn-submit:hover { box-shadow: 0 4px 14px rgba(6,182,212,0.3); }
+        .review-modal-box .review-actions .btn-cancel { background: rgba(51,65,85,0.5); color: #94a3b8; }
+        .review-modal-box .review-actions .btn-cancel:hover { background: rgba(51,65,85,0.7); color: #e2e8f0; }
+    </style>
+</head>
+<body>
+<div class="absolute top-0 right-0 w-[500px] h-[500px] bg-cyan-600/10 blur-[120px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="absolute bottom-0 left-0 w-[300px] h-[300px] bg-indigo-600/10 blur-[100px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="customer-header">
+    <a href="index.html" class="brand">
+        <iconify-icon icon="solar:planet-3-bold-duotone"></iconify-icon>
+        TTMS<span>智脑</span>
+    </a>
+    <div class="customer-nav">
+        <a href="index.html">首页</a>
+        <a href="booking.html">在线购票</a>
+        <a href="ranking.html">榜单</a>
+        <a href="orders.html">我的订单</a>
+        <a href="profile.html">个人中心</a>
+        <span class="user-name" id="userName"></span>
+        <a href="#" id="logoutBtn">退出</a>
+        <a href="contact.html">联系</a>
+    </div>
+</div>
+
+<div class="container customer-page" style="display:block;">
+    <h2 class="page-title">🏆 剧目热度榜单</h2>
+    <div class="ranking-period">
+        <button class="active" data-period="week" onclick="switchPeriod(this)">本周</button>
+        <button data-period="month" onclick="switchPeriod(this)">本月</button>
+        <button data-period="all" onclick="switchPeriod(this)">全部</button>
+    </div>
+    <div class="ranking-list" id="rankingList">
+        <div class="ranking-empty">加载中...</div>
+    </div>
+</div>
+
+<div class="review-modal-overlay" id="reviewModal" onclick="if(event.target===this)closeReviewModal()">
+    <div class="review-modal-box">
+        <h3>⭐ 评价剧目</h3>
+        <div class="sub" id="reviewPlayName">--</div>
+        <div class="avg-row" id="avgRow" style="display:none;">
+            <span class="avg-stars" id="avgStars"></span>
+            <span class="avg-text" id="avgText"></span>
+            <span class="avg-count" id="avgCount"></span>
+        </div>
+        <div class="review-list" id="reviewList"><p style="color:#64748b;text-align:center;padding:20px 0;">加载中...</p></div>
+        <div class="review-divider"></div>
+        <div class="stars" id="starContainer">
+            <span class="star" data-value="1">★</span>
+            <span class="star" data-value="2">★</span>
+            <span class="star" data-value="3">★</span>
+            <span class="star" data-value="4">★</span>
+            <span class="star" data-value="5">★</span>
+        </div>
+        <textarea id="reviewContent" placeholder="写下你的观剧感受..." maxlength="500"></textarea>
+        <div class="review-actions">
+            <button class="btn-cancel" onclick="closeReviewModal()">取消</button>
+            <button class="btn-submit" onclick="submitReview()">提交评价</button>
+        </div>
+    </div>
+</div>
+
+<footer class="customer-footer">
+    <p>TTMS剧院票务管理系统 · 全栈智脑</p>
+</footer>
+
+<script src="/js/api.js"></script>
+<script>
+    function typeIcon(t) {
+        return t === '话剧' ? '🎪' : t === '舞剧' ? '💃' : t === '歌剧' ? '🎵' : t === '音乐会' ? '🎻' : t === '影视' ? '🎬' : t === '戏曲' ? '🎎' : t === '儿童剧' ? '🧸' : t === '音乐剧' ? '🎶' : t === '芭蕾舞剧' ? '🩰' : '🎭';
+    }
+    const customer = JSON.parse(sessionStorage.getItem('customer') || '{}');
+    document.getElementById('userName').textContent = customer.name || '用户';
+    if (!customer.id) window.location.href = 'login.html';
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await api.customer.logout();
+        sessionStorage.removeItem('customer');
+        window.location.href = 'login.html';
+    });
+
+    async function loadOrdersModal() {
+        const res = await api.sale.listByCustomer(customer.id);
+        const list = document.getElementById('ordersList') || createOrdersModal();
+        if (res.data && res.data.length > 0) {
+            list.innerHTML = res.data.map(s => `
+                <div class="card" style="margin-bottom:15px;">
+                    <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
+                        <span>订单号: ${s.id}${s.overdue ? ' ⏰' : ''}</span>
+                        <span class="status-tag status-${s.status}">${getStatusText(s.status, 'sale')}</span>
+                    </div>
+                    <p>金额: <strong class="price">￥${s.totalMoney}</strong></p>
+                    <p>时间: ${formatDate(s.saleTime)}</p>
+                    ${s.status === 1 && !s.overdue ? '<button class="btn-danger" style="margin-top:10px;" onclick="refundOrder(' + s.id + ')">申请退款</button>' : ''}
+                </div>
+            `).join('');
+        } else {
+            list.innerHTML = '<p style="text-align:center;color:#8c8c8c;">暂无订单</p>';
+        }
+        showModal('ordersModal');
+    }
+
+    function createOrdersModal() {
+        const modal = document.createElement('div');
+        modal.className = 'modal';
+        modal.id = 'ordersModal';
+        modal.onclick = function(e) { if (e.target.id === 'ordersModal') hideModal('ordersModal'); };
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width:900px;" onclick="event.stopPropagation()">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:10px;border-bottom:1px solid #e8e8e8;">
+                    <h3 style="margin:0;">我的订单</h3>
+                    <span onclick="hideModal('ordersModal')" style="cursor:pointer;font-size:24px;">&times;</span>
+                </div>
+                <div id="ordersList"></div>
+            </div>`;
+        document.body.appendChild(modal);
+        return document.getElementById('ordersList');
+    }
+
+    async function refundOrder(saleId) {
+        if (!confirm('确认退款?')) return;
+        const res = await api.sale.refund(saleId);
+        alert(res.resMsg);
+        if (res.resCode === 10000) loadOrdersModal();
+    }
+
+    let currentPeriod = 'week';
+
+    function switchPeriod(el) {
+        document.querySelectorAll('.ranking-period button').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+        currentPeriod = el.dataset.period;
+        loadRanking();
+    }
+
+    async function loadRanking() {
+        const listEl = document.getElementById('rankingList');
+        listEl.innerHTML = '<div class="ranking-empty">加载中...</div>';
+
+        const playRes = await api.play.list('', '');
+        if (!playRes.data || playRes.data.length === 0) {
+            listEl.innerHTML = '<div class="ranking-empty">暂无数据</div>';
+            return;
+        }
+        const playSales = {};
+        for (const play of playRes.data) {
+            if (play.status !== 1) continue;
+            const sRes = await api.schedule.list(play.id, '');
+            if (sRes.data) {
+                let totalSales = 0;
+                let totalRevenue = 0;
+                for (const s of sRes.data) {
+                    const tRes = await api.ticket.listBySchedule(s.id);
+                    if (tRes.data) {
+                        const sold = tRes.data.filter(t => t.status === 3);
+                        totalSales += sold.length;
+                        totalRevenue += sold.length * (s.price || 0);
+                    }
+                }
+                playSales[play.id] = { play, sales: totalSales, revenue: totalRevenue };
+            }
+        }
+        const sorted = Object.values(playSales).sort((a, b) => b.sales - a.sales);
+        if (sorted.length === 0) {
+            listEl.innerHTML = '<div class="ranking-empty">暂无销售数据</div>';
+            return;
+        }
+        listEl.innerHTML = sorted.map((item, index) => `
+            <div class="ranking-item" onclick="window.location.href='booking.html?playId=${item.play.id}'" style="cursor:pointer;">
+                <div class="ranking-number">${index + 1}</div>
+                <div class="ranking-info">
+                    <h4 style="color:#60a5fa;transition:color 0.2s;" onmouseover="this.style.color='#22d3ee'" onmouseout="this.style.color='#60a5fa'">${item.play.name}</h4>
+                    <div class="ranking-meta">
+                        <span>${typeIcon(item.play.type)} ${item.play.type || '--'}</span>
+                        <span>⏱ ${item.play.duration || '--'}分钟</span>
+                        <span>💰 ￥${item.play.price}</span>
+                    </div>
+                </div>
+                <div class="ranking-stats">
+                    <div class="sales-count">${item.sales}</div>
+                    <div class="sales-label">已售出</div>
+                    <div class="revenue">￥${item.revenue.toFixed(2)}</div>
+                    <button class="review-btn" onclick="event.stopPropagation();openReviewModal(${item.play.id}, '${item.play.name.replace(/'/g, "\\'")}')">评论</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    let reviewPlayId = null;
+    let reviewRating = 0;
+
+    document.getElementById('starContainer').addEventListener('click', function(e) {
+        const star = e.target.closest('.star');
+        if (!star) return;
+        reviewRating = parseInt(star.dataset.value);
+        this.querySelectorAll('.star').forEach(s => {
+            s.classList.toggle('active', parseInt(s.dataset.value) <= reviewRating);
+        });
+    });
+
+    function renderStars(rating) {
+        return Array.from({length: 5}, (_, i) => i < rating ? '★' : '☆').join('');
+    }
+
+    async function openReviewModal(playId, playName) {
+        if (!customer.id) { alert('请先登录'); window.location.href = 'login.html'; return; }
+        reviewPlayId = playId;
+        reviewRating = 0;
+        document.getElementById('reviewPlayName').textContent = playName;
+        document.getElementById('reviewContent').value = '';
+        document.getElementById('starContainer').querySelectorAll('.star').forEach(s => s.classList.remove('active'));
+        document.getElementById('reviewModal').classList.add('show');
+
+        const listEl = document.getElementById('reviewList');
+        const avgRow = document.getElementById('avgRow');
+        listEl.innerHTML = '<p style="color:#64748b;text-align:center;padding:20px 0;">加载中...</p>';
+        avgRow.style.display = 'none';
+
+        const res = await api.review.list();
+        if (res.data) {
+            const playReviews = res.data.filter(r => r.playId === playId);
+            if (playReviews.length > 0) {
+                const avg = playReviews.reduce((s, r) => s + r.rating, 0) / playReviews.length;
+                document.getElementById('avgStars').textContent = renderStars(Math.round(avg));
+                document.getElementById('avgText').textContent = avg.toFixed(1) + ' 分';
+                document.getElementById('avgCount').textContent = '（' + playReviews.length + ' 条评价）';
+                avgRow.style.display = 'flex';
+                listEl.innerHTML = playReviews.map(r => `
+                    <div class="review-item">
+                        <div class="reviewer">${r.customerName || '匿名用户'} <span class="r-stars">${renderStars(r.rating)}</span></div>
+                        ${r.content ? '<div class="review-text">' + r.content + '</div>' : ''}
+                        <div class="review-time">${r.createTime ? formatDate(r.createTime) : ''}</div>
+                    </div>
+                `).join('');
+            } else {
+                listEl.innerHTML = '<p style="color:#64748b;text-align:center;padding:20px 0;">暂无评价，来写第一条吧 ✍️</p>';
+            }
+        } else {
+            listEl.innerHTML = '<p style="color:#64748b;text-align:center;padding:20px 0;">暂无评价</p>';
+        }
+    }
+
+    function closeReviewModal() {
+        document.getElementById('reviewModal').classList.remove('show');
+    }
+
+    async function submitReview() {
+        if (!reviewRating) { alert('请选择评分'); return; }
+        const content = document.getElementById('reviewContent').value.trim() || '';
+        const res = await api.review.add(customer.id, reviewRating, reviewPlayId, content);
+        alert(res.resMsg);
+        if (res.resCode === 10000) { closeReviewModal(); }
+    }
+
+    loadRanking();
+</script>
+</body>
+</html>

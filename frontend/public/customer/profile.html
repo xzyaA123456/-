@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 剧院票务管理系统</title>
+    <script src="https://modao.cc/agent-py/static/source/js/tailwindcss.js"></script>
+    <script src="https://modao.cc/agent-py/static/source/js/iconify-icon.min.js"></script>
+    <link rel="stylesheet" href="/css/theater.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .profile-banner-info .profile-username { font-size: 13px; opacity: 0.7; margin-bottom: 10px; }
+        .profile-role-tag {
+            display: inline-block; padding: 4px 16px;
+            background: rgba(233,69,96,0.4); border-radius: 20px;
+            font-size: 12px; letter-spacing: 1px;
+        }
+        .profile-cards {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px;
+        }
+        .profile-card-full { grid-column: 1 / -1; }
+
+        .profile-edit-form .form-group { margin-bottom: 16px; }
+        .profile-page { display: block; max-width: 900px; }
+
+        .profile-edit-form .form-group label {
+            font-size: 13px; color: #94a3b8; margin-bottom: 6px; display: block;
+        }
+        .profile-edit-form .form-group input {
+            width: 100%; padding: 9px 14px;
+            border: 1px solid #334155; border-radius: 8px; font-size: 14px;
+            transition: border-color 0.2s; box-sizing: border-box;
+            background: rgba(15, 23, 42, 0.4); color: #e2e8f0;
+        }
+        .profile-edit-form .form-group input:focus {
+            border-color: #22d3ee; outline: none; box-shadow: 0 0 0 3px rgba(6,182,212,0.08);
+        }
+        .profile-edit-form .form-actions { display: flex; gap: 10px; margin-top: 20px; }
+
+        .order-item {
+            display: flex; align-items: center; padding: 14px 0;
+            border-bottom: 1px solid rgba(30, 41, 59, 0.5);
+        }
+        .order-item:last-child { border-bottom: none; }
+        .order-item .order-id {
+            width: 60px; font-size: 13px; font-weight: 600; color: #22d3ee;
+        }
+        .order-item .order-info { flex: 1; font-size: 14px; color: #cbd5e1; }
+        .order-item .order-amount { font-size: 15px; font-weight: 700; color: #fca5a5; }
+        .order-item .order-time { font-size: 12px; color: #64748b; margin-left: 12px; }
+
+        @media (max-width: 768px) {
+            .banner { flex-direction: column; text-align: center; padding: 28px 20px; }
+            .profile-cards { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="absolute top-0 right-0 w-[500px] h-[500px] bg-cyan-600/10 blur-[120px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="absolute bottom-0 left-0 w-[300px] h-[300px] bg-indigo-600/10 blur-[100px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="customer-header">
+    <a href="index.html" class="brand">
+        <iconify-icon icon="solar:planet-3-bold-duotone"></iconify-icon>
+        TTMS<span>智脑</span>
+    </a>
+    <div class="customer-nav">
+        <a href="index.html">首页</a>
+        <a href="booking.html">在线购票</a>
+        <a href="ranking.html">榜单</a>
+        <a href="orders.html">我的订单</a>
+        <a href="profile.html">个人中心</a>
+        <span class="user-name" id="userName"></span>
+        <a href="#" id="logoutBtn">退出</a>
+        <a href="contact.html">联系</a>
+    </div>
+</div>
+
+<div class="container profile-page customer-page">
+    <div class="banner">
+        <div class="profile-avatar-lg rose" id="avatarLetter">U</div>
+        <div class="banner-info">
+            <h3 id="displayName">--</h3>
+            <div class="profile-username" id="displayUsername"></div>
+            <span class="profile-role-tag">🎟 观众用户</span>
+        </div>
+        <button class="btn btn-ghost" onclick="showEditForm()">✏️ 编辑资料</button>
+    </div>
+
+    <div class="stats-grid" id="profileStats">
+        <div class="stat-card">
+            <div class="stat-icon">📦</div>
+            <div class="stat-value" id="statOrders">0</div>
+            <div class="stat-label">总订单</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">🎫</div>
+            <div class="stat-value" id="statTickets">0</div>
+            <div class="stat-label">购票总数</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">💰</div>
+            <div class="stat-value" id="statSpent">￥0</div>
+            <div class="stat-label">总消费</div>
+        </div>
+    </div>
+
+    <div class="profile-cards">
+        <div class="card" id="infoCard">
+            <div class="card-header">
+                <span class="card-title">📋 个人信息</span>
+                <span class="badge-cyan" id="editToggle" onclick="showEditForm()" style="cursor:pointer;">修改</span>
+            </div>
+            <div id="infoDisplay">
+                <div class="profile-info-row"><span class="label">用户名</span><span class="value" id="pUsername">--</span></div>
+                <div class="profile-info-row"><span class="label">姓名</span><span class="value" id="pName">--</span></div>
+                <div class="profile-info-row"><span class="label">电话</span><span class="value" id="pPhone">--</span></div>
+                <div class="profile-info-row"><span class="label">邮箱</span><span class="value" id="pEmail">--</span></div>
+            </div>
+
+            <div id="editForm" style="display:none;" class="profile-edit-form">
+                <div class="form-group">
+                    <label>姓名</label>
+                    <input type="text" id="editName" placeholder="请输入姓名">
+                </div>
+                <div class="form-group">
+                    <label>电话</label>
+                    <input type="text" id="editPhone" placeholder="请输入电话">
+                </div>
+                <div class="form-group">
+                    <label>邮箱</label>
+                    <input type="email" id="editEmail" placeholder="请输入邮箱">
+                </div>
+                <div class="form-actions">
+                    <button class="btn-primary" onclick="saveProfile()">保存</button>
+                    <button class="btn-default" onclick="cancelEdit()">取消</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card profile-card-full">
+            <div class="card-header">
+                <span class="card-title">📄 最近订单</span>
+            </div>
+            <div id="recentOrders"><p style="color:#999;font-size:14px;">加载中...</p></div>
+        </div>
+    </div>
+</div>
+
+<footer class="customer-footer">
+    <p>TTMS剧院票务管理系统 · 全栈智脑</p>
+</footer>
+
+<script src="/js/api.js"></script>
+<script>
+    const customer = JSON.parse(sessionStorage.getItem('customer') || '{}');
+    document.getElementById('userName').textContent = customer.name || '用户';
+    if (!customer.id) window.location.href = 'login.html';
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await api.customer.logout();
+        sessionStorage.removeItem('customer');
+        window.location.href = 'login.html';
+    });
+
+    function initProfile() {
+        document.getElementById('displayName').textContent = customer.name || '用户';
+        document.getElementById('displayUsername').textContent = '用户名: ' + (customer.username || '--');
+        document.getElementById('displayUsername').style.display = '';
+        document.getElementById('avatarLetter').textContent = (customer.name || 'U').charAt(0).toUpperCase();
+        document.getElementById('pUsername').textContent = customer.username || '--';
+        document.getElementById('pName').textContent = customer.name || '--';
+        document.getElementById('pPhone').textContent = customer.phone || '--';
+        document.getElementById('pEmail').textContent = customer.email || '--';
+        document.getElementById('editName').value = customer.name || '';
+        document.getElementById('editPhone').value = customer.phone || '';
+        document.getElementById('editEmail').value = customer.email || '';
+    }
+
+    function showEditForm() {
+        document.getElementById('infoDisplay').style.display = 'none';
+        document.getElementById('editForm').style.display = 'block';
+    }
+
+    function cancelEdit() {
+        document.getElementById('infoDisplay').style.display = 'block';
+        document.getElementById('editForm').style.display = 'none';
+        document.getElementById('editName').value = customer.name || '';
+        document.getElementById('editPhone').value = customer.phone || '';
+        document.getElementById('editEmail').value = customer.email || '';
+    }
+
+    async function saveProfile() {
+        const name = document.getElementById('editName').value.trim();
+        const phone = document.getElementById('editPhone').value.trim();
+        const email = document.getElementById('editEmail').value.trim();
+        if (!name) { alert('请输入姓名'); return; }
+        const res = await api.customer.update({ id: customer.id, name, phone, email });
+        alert(res.resMsg);
+        if (res.resCode === 10000) {
+            const updated = JSON.parse(sessionStorage.getItem('customer') || '{}');
+            updated.name = name;
+            updated.phone = phone;
+            updated.email = email;
+            sessionStorage.setItem('customer', JSON.stringify(updated));
+            Object.assign(customer, updated);
+            initProfile();
+            cancelEdit();
+            document.getElementById('userName').textContent = customer.name || '用户';
+        }
+    }
+
+    async function loadStats() {
+        const res = await api.sale.listByCustomer(customer.id);
+        if (res.data && res.data.length > 0) {
+            const totalOrders = res.data.length;
+            const totalTickets = res.data.reduce((sum, s) => sum + (s.ticketCount || 0), 0);
+            const totalSpent = res.data.reduce((sum, s) => sum + (s.totalMoney || 0), 0);
+            document.getElementById('statOrders').textContent = totalOrders;
+            document.getElementById('statTickets').textContent = totalTickets || '--';
+            document.getElementById('statSpent').textContent = '￥' + totalSpent.toFixed(2);
+            const recent = res.data.slice(0, 5);
+            document.getElementById('recentOrders').innerHTML = recent.map(s => `
+                <div class="order-item">
+                    <span class="order-id">#${s.id}</span>
+                    <span class="order-info">
+                        ￥${s.totalMoney}
+                        <span class="status-tag status-${s.status}" style="margin-left:8px;">${getStatusText(s.status, 'sale')}</span>
+                    </span>
+                    <span class="order-time">${formatDate(s.saleTime)}</span>
+                </div>
+            `).join('');
+        } else {
+            document.getElementById('recentOrders').innerHTML = '<p style="color:#999;font-size:14px;">暂无订单</p>';
+        }
+    }
+
+    initProfile();
+    loadStats();
+</script>
+</body>
+</html>

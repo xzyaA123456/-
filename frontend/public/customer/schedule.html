@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>在线购票 - 剧院票务管理系统</title>
+    <script src="https://modao.cc/agent-py/static/source/js/tailwindcss.js"></script>
+    <script src="https://modao.cc/agent-py/static/source/js/iconify-icon.min.js"></script>
+    <link rel="stylesheet" href="/css/theater.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .modal-overlay.show { display: flex; }
+    </style>
+</head>
+<body>
+<div class="absolute top-0 right-0 w-[500px] h-[500px] bg-cyan-600/10 blur-[120px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="absolute bottom-0 left-0 w-[300px] h-[300px] bg-indigo-600/10 blur-[100px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="customer-header">
+    <a href="index.html" class="brand">
+        <iconify-icon icon="solar:planet-3-bold-duotone"></iconify-icon>
+        TTMS<span>智脑</span>
+    </a>
+    <div class="customer-nav">
+        <a href="index.html">首页</a>
+        <a href="booking.html" class="active">在线购票</a>
+        <a href="ranking.html">榜单</a>
+        <a href="orders.html">我的订单</a>
+        <a href="profile.html">个人中心</a>
+        <span class="user-name" id="userName"></span>
+        <a href="#" id="logoutBtn">退出</a>
+        <a href="contact.html">联系</a>
+    </div>
+</div>
+
+<div class="customer-page">
+
+<div class="banner">
+    <h1>在线购票</h1>
+    <p>浏览所有演出场次，一键选座购票</p>
+</div>
+
+<div class="search-bar">
+    <select id="playFilter"><option value="">全部剧目</option></select>
+    <select id="studioFilter"><option value="">全部演出厅</option></select>
+    <button class="btn-primary" onclick="loadSchedules()">查询</button>
+</div>
+
+<div class="schedule-grid" id="scheduleGrid"></div>
+
+</div>
+
+<footer class="customer-footer">
+    <p>TTMS剧院票务管理系统 · 全栈智脑</p>
+</footer>
+
+<script src="/js/api.js"></script>
+<script>
+    const customer = JSON.parse(sessionStorage.getItem('customer') || '{}');
+    document.getElementById('userName').textContent = customer.name || '';
+    if (!customer.id) window.location.href = 'login.html';
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await api.customer.logout();
+        sessionStorage.removeItem('customer');
+        window.location.href = 'login.html';
+    });
+
+    const PLAY_POSTER_MAP = {
+        'Dream of Red Chamber': 'https://img0.baidu.com/it/u=1148270453,1582697787&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=750',
+        'Swan Lake': 'https://img2.baidu.com/it/u=2937532225,2401953038&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=750',
+        'Carmen': 'https://img0.baidu.com/it/u=3948162004,2829574497&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=750',
+        'Butterfly Lovers': 'https://img2.baidu.com/it/u=2267368474,4139976467&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=750'
+    };
+
+    async function init() {
+        const [playRes, studioRes] = await Promise.all([api.play.list(), api.studio.list()]);
+        if (playRes.data) {
+            document.getElementById('playFilter').innerHTML = '<option value="">全部剧目</option>' +
+                playRes.data.filter(p=>p.status===1).map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+        }
+        if (studioRes.data) {
+            document.getElementById('studioFilter').innerHTML = '<option value="">全部演出厅</option>' +
+                studioRes.data.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+        }
+        loadSchedules();
+    }
+
+    async function loadSchedules() {
+        const playId = document.getElementById('playFilter').value;
+        const studioId = document.getElementById('studioFilter').value;
+        const res = await api.schedule.list(playId, studioId);
+        const grid = document.getElementById('scheduleGrid');
+        if (res.data && res.data.length > 0) {
+            const validSchedules = res.data.filter(s => s.status < 3);
+            if (validSchedules.length === 0) {
+                grid.innerHTML = '<div class="empty-state"><div class="icon">🎬</div><p>暂无排片</p></div>';
+                return;
+            }
+            grid.innerHTML = validSchedules.map(s => {
+                const posterUrl = PLAY_POSTER_MAP[s.playName] || '';
+                const posterHtml = posterUrl ? `<img src="${posterUrl}" alt="${s.playName}" onerror="this.parentElement.innerHTML='🎭'">` : '🎭';
+                return `
+                    <div class="schedule-card">
+                        <div class="schedule-card-top">
+                            <div class="schedule-poster">${posterHtml}</div>
+                            <div class="schedule-info">
+                                <h3>${s.playName || '未知剧目'}</h3>
+                                <div class="meta">${s.playType || ''}</div>
+                                <div class="schedule-studio">📍 ${s.studioName || '未知演出厅'}</div>
+                                <div class="schedule-time">🕐 ${formatDate(s.showTime)}</div>
+                            </div>
+                        </div>
+                        <div class="schedule-card-bottom">
+                            <div class="schedule-price">¥${s.price}</div>
+                            <button class="btn-primary" onclick="window.location.href='play-detail.html?id=${s.playId}'">选座购票</button>
+                        </div>
+                    </div>`;
+            }).join('');
+        } else {
+            grid.innerHTML = '<div class="empty-state"><div class="icon">🎬</div><p>暂无排片安排</p></div>';
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>

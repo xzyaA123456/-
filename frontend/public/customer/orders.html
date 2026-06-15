@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的订单 - 剧院票务管理系统</title>
+    <script src="https://modao.cc/agent-py/static/source/js/tailwindcss.js"></script>
+    <script src="https://modao.cc/agent-py/static/source/js/iconify-icon.min.js"></script>
+    <link rel="stylesheet" href="/css/theater.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .order-page { max-width: 900px; }
+        .stats-grid .stat-card { cursor: pointer; transition: all 0.25s; position: relative; }
+        .stats-grid .stat-card:hover { border-color: rgba(34,211,238,0.4); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+        .stats-grid .stat-card::after { content: '›'; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 24px; color: #334155; transition: color 0.2s; font-weight: 300; }
+        .stats-grid .stat-card:hover::after { color: #22d3ee; }
+        .empty-state { text-align: center; padding: 60px 20px; background: rgba(15,23,42,0.4); border-radius: 14px; border: 1px solid rgba(51,65,85,0.3); }
+        .empty-state .empty-icon { font-size: 52px; margin-bottom: 16px; }
+        .empty-state .empty-text { color: #64748b; font-size: 16px; }
+        .order-modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(6px);
+            display: none; align-items: center; justify-content: center; z-index: 9999;
+        }
+        .order-modal-overlay.show { display: flex; }
+        .order-modal-box {
+            background: rgba(15,23,42,0.95); border: 1px solid rgba(51,65,85,0.5);
+            border-radius: 16px; width: 90%; max-width: 700px; max-height: 80vh;
+            display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+        }
+        .order-modal-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 20px 24px; border-bottom: 1px solid rgba(30,41,59,0.5);
+            font-size: 18px; font-weight: 600; color: #f1f5f9;
+        }
+        .order-modal-close {
+            background: none; border: none; color: #64748b; font-size: 28px;
+            cursor: pointer; line-height: 1; padding: 0 4px; transition: color 0.2s;
+        }
+        .order-modal-close:hover { color: #f1f5f9; }
+        .order-modal-body {
+            padding: 20px 24px; overflow-y: auto; flex: 1;
+        }
+        .order-modal-body::-webkit-scrollbar { width: 6px; }
+        .order-modal-body::-webkit-scrollbar-track { background: transparent; }
+        .order-modal-body::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        .btn-view-tickets {
+            padding: 6px 14px; border-radius: 6px; font-size: 12px;
+            background: rgba(34,211,238,0.1); border: 1px solid rgba(34,211,238,0.2);
+            color: #22d3ee; cursor: pointer; transition: all 0.2s;
+        }
+        .btn-view-tickets:hover { background: rgba(34,211,238,0.2); border-color: #22d3ee; }
+        .ticket-ids.hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="absolute top-0 right-0 w-[500px] h-[500px] bg-cyan-600/10 blur-[120px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="absolute bottom-0 left-0 w-[300px] h-[300px] bg-indigo-600/10 blur-[100px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="customer-header">
+    <a href="index.html" class="brand">
+        <iconify-icon icon="solar:planet-3-bold-duotone"></iconify-icon>
+        TTMS<span>智脑</span>
+    </a>
+    <div class="customer-nav">
+        <a href="index.html">首页</a>
+        <a href="booking.html">在线购票</a>
+        <a href="ranking.html">榜单</a>
+        <a href="orders.html" class="active">我的订单</a>
+        <a href="profile.html">个人中心</a>
+        <span class="user-name" id="userName"></span>
+        <a href="#" id="logoutBtn">退出</a>
+        <a href="contact.html">联系</a>
+    </div>
+</div>
+
+<div class="container order-page customer-page">
+    <div class="banner">
+        <div class="banner-icon rose">📋</div>
+        <div class="banner-info">
+            <h3>我的订单</h3>
+            <p>查看所有购票记录，管理您的订单</p>
+        </div>
+    </div>
+
+    <div class="stats-grid" id="ordersStats">
+        <div class="stat-card">
+            <div class="stat-value" id="statActive">0</div>
+            <div class="stat-label">进行中</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="statTotal">0</div>
+            <div class="stat-label">全部订单</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="statSpent">￥0</div>
+            <div class="stat-label">总消费</div>
+        </div>
+    </div>
+
+    <div class="order-modal-overlay" id="orderModal" onclick="if(event.target===this)closeOrderModal()">
+        <div class="order-modal-box">
+            <div class="order-modal-header">
+                <span id="orderModalTitle">全部订单</span>
+                <button class="order-modal-close" onclick="closeOrderModal()">&times;</button>
+            </div>
+            <div class="order-modal-body" id="orderList"></div>
+        </div>
+    </div>
+</div>
+
+<footer class="customer-footer">
+    <p>TTMS剧院票务管理系统 · 全栈智脑</p>
+</footer>
+
+<script src="/js/api.js"></script>
+<script>
+    const customer = JSON.parse(sessionStorage.getItem('customer') || '{}');
+    document.getElementById('userName').textContent = customer.name || '用户';
+    if (!customer.id) window.location.href = 'login.html';
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await api.customer.logout();
+        sessionStorage.removeItem('customer');
+        window.location.href = 'login.html';
+    });
+
+    let allOrders = [];
+    let currentView = '';
+
+    function openOrderModal(title) {
+        currentView = title;
+        document.getElementById('orderModalTitle').textContent = title;
+        document.getElementById('orderModal').classList.add('show');
+    }
+    function closeOrderModal() {
+        currentView = '';
+        document.getElementById('orderModal').classList.remove('show');
+    }
+
+    async function loadTicketIds(orderCard, saleId) {
+        const container = orderCard.querySelector('.ticket-ids');
+        if (container.dataset.loaded === '1') { container.classList.toggle('hidden'); return; }
+        container.innerHTML = '<span style="color:#64748b;font-size:12px;">加载中...</span>';
+        const res = await api.sale.listItems(saleId);
+        if (res.data && res.data.length > 0) {
+            let html = '';
+            for (const item of res.data) {
+                const tRes = await api.ticket.get(item.ticketId);
+                if (tRes.data) {
+                    const t = tRes.data;
+                    const rowLetter = String.fromCharCode(64 + (t.seatRow || 0));
+                    const seatLabel = rowLetter + (t.seatCol || '');
+                    const isOverdue = orderCard.dataset.overdue === 'true';
+                    html += '<div style="font-size:13px;color:#94a3b8;margin-top:6px;display:flex;justify-content:space-between;align-items:center;"><span><span style="color:#64748b;">票#<span style="color:#22d3ee;">' + t.id + '</span></span><span style="color:#e2e8f0;font-weight:500;margin-left:8px;">' + seatLabel + '</span></span>';
+                    if (orderCard.dataset.status === '1' && !isOverdue) {
+                        html += '<button class="btn-danger" style="padding:2px 10px;font-size:11px;border-radius:4px;" onclick="event.stopPropagation();refundSingleTicket(' + saleId + ',' + t.id + ',this)">退票</button>';
+                    }
+                    html += '</div>';
+                } else {
+                    html += '<div style="font-size:13px;color:#94a3b8;margin-top:6px;display:flex;justify-content:space-between;align-items:center;"><span>票#' + item.ticketId + ' <span style="color:#64748b;">(暂无座位信息)</span></span>';
+                    if (orderCard.dataset.status === '1' && !isOverdue) {
+                        html += '<button class="btn-danger" style="padding:2px 10px;font-size:11px;border-radius:4px;" onclick="event.stopPropagation();refundSingleTicket(' + saleId + ',' + item.ticketId + ',this)">退票</button>';
+                    }
+                    html += '</div>';
+                }
+            }
+            container.innerHTML = html;
+        } else {
+            container.innerHTML = '<span style="color:#64748b;font-size:12px;">暂无票务信息</span>';
+        }
+        container.dataset.loaded = '1';
+        container.classList.toggle('hidden');
+    }
+
+    async function refundSingleTicket(saleId, ticketId, btn) {
+        if (!confirm('确认退掉该票?')) return;
+        btn.disabled = true;
+        btn.textContent = '退票中...';
+        const res = await api.sale.refundTicket(saleId, ticketId);
+        alert(res.resMsg);
+        if (res.resCode === 10000) {
+            btn.closest('.ticket-ids').dataset.loaded = '0';
+            await loadOrders(true);
+        }
+        btn.disabled = false;
+        btn.textContent = '退票';
+    }
+
+    function renderOrders(orders, title, emptyMsg) {
+        const list = document.getElementById('orderList');
+        if (orders.length > 0) {
+            list.innerHTML = orders.map(s => `
+                <div class="order-card" data-status="${s.status}" data-overdue="${s.overdue || false}">
+                    <div class="order-header">
+                        <span class="order-no">${s.overdue ? '⏰' : '📄'} ${s.orderNo || '#' + s.id}</span>
+                        <span class="status-tag status-${s.status}">${getStatusText(s.status, 'sale')}</span>
+                        ${s.overdue ? '<span style="font-size:11px;color:#ef4444;margin-left:8px;">已逾期</span>' : ''}
+                    </div>
+                    <div class="order-details">
+                        <div class="detail-item">🎫 票数 <span class="val">${s.ticketCount || '--'} 张</span></div>
+                        <div class="detail-item">📅 下单 <span class="val">${formatDate(s.payTime || s.createTime)}</span></div>
+                        <div class="detail-item">🆔 订单号 <span class="val">${s.id}</span></div>
+                    </div>
+                    <div class="ticket-ids hidden"></div>
+                    <div class="order-footer">
+                        <span class="order-total">￥${(s.totalMoney || 0).toFixed(2)}</span>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            ${!s.overdue ? '<button class="btn-view-tickets" onclick="loadTicketIds(this.closest(\'.order-card\'), ' + s.id + ')">查看票ID</button>' : ''}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        } else {
+            list.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p class="empty-text">' + (emptyMsg || '暂无相关订单') + '</p></div>';
+        }
+        openOrderModal(title);
+    }
+
+    async function loadOrders(keepModal) {
+        const res = await api.sale.listByCustomer(customer.id);
+        if (res.data && res.data.length > 0) {
+            allOrders = res.data;
+            const total = allOrders.length;
+            const active = allOrders.filter(s => s.status === 1).length;
+            const spent = allOrders.reduce((sum, s) => sum + (s.status === 1 ? (s.totalMoney || 0) : 0), 0);
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statActive').textContent = active;
+            document.getElementById('statSpent').textContent = '￥' + spent.toFixed(2);
+            if (!keepModal) document.getElementById('orderList').innerHTML = '';
+        } else {
+            document.getElementById('statTotal').textContent = '0';
+            document.getElementById('statActive').textContent = '0';
+            document.getElementById('statSpent').textContent = '￥0.00';
+            if (!keepModal) document.getElementById('orderList').innerHTML = '';
+        }
+        if (keepModal && currentView) {
+            refreshCurrentView();
+        }
+    }
+
+    function refreshCurrentView() {
+        if (!currentView) return;
+        if (currentView === '全部订单') {
+            renderOrders(allOrders, '全部订单');
+        } else if (currentView === '进行中订单') {
+            renderOrders(allOrders.filter(s => s.status === 1), '进行中订单', '当前没有进行中的订单');
+        }
+    }
+
+    document.querySelector('.stats-grid').addEventListener('click', function(e) {
+        const card = e.target.closest('.stat-card');
+        if (!card) return;
+        const label = card.querySelector('.stat-label').textContent;
+        if (label === '进行中') {
+            renderOrders(allOrders.filter(s => s.status === 1), '进行中订单', '当前没有进行中的订单');
+        } else if (label === '全部订单') {
+            renderOrders(allOrders, '全部订单');
+        }
+    });
+
+    async function refundOrder(saleId) {
+        if (!confirm('确认退款?')) return;
+        const res = await api.sale.refund(saleId);
+        alert(res.resMsg);
+        if (res.resCode === 10000) loadOrders();
+    }
+
+    loadOrders();
+</script>
+</body>
+</html>

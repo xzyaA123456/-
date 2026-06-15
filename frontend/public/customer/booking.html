@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>在线购票 - 剧院票务管理系统</title>
+    <script src="https://modao.cc/agent-py/static/source/js/tailwindcss.js"></script>
+    <script src="https://modao.cc/agent-py/static/source/js/iconify-icon.min.js"></script>
+    <link rel="stylesheet" href="/css/theater.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .booking-page { max-width: 1600px; margin: 0 auto; padding: 16px 24px; position: relative; z-index: 1; display: flex; flex-direction: column; min-height: calc(100vh - 60px); }
+        .booking-layout { display: flex; gap: 20px; flex: 1; align-items: flex-start; transform: translateZ(0); backface-visibility: hidden; }
+        .booking-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+        /* === Step Bar === */
+        .step-bar {
+            width: 1600px;
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(51, 65, 85, 0.4);
+            border-radius: 12px;
+            padding: 12px 24px;
+            margin: 0 0 16px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .step-bar .step-dot::after { display: none; }
+
+        /* === Filter Bar === */
+        .filter-bar {
+            width: 1600px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 20px;
+            margin-bottom: 16px;
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(51, 65, 85, 0.4);
+            border-radius: 12px;
+            flex-wrap: wrap;
+        }
+        .filter-bar .field {
+            padding: 7px 12px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background: rgba(15, 23, 42, 0.6);
+            color: #e2e8f0;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+            color-scheme: dark;
+        }
+        .filter-bar .field:focus { border-color: #22d3ee; }
+        .filter-bar .field-btn {
+            padding: 7px 18px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background: rgba(15, 23, 42, 0.6);
+            color: #e2e8f0;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .filter-bar .field-btn:hover { border-color: #22d3ee; }
+
+        /* === Time Filter Pills === */
+        .time-pills { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+        .time-pills .pill {
+            padding: 5px 18px;
+            border-radius: 20px;
+            border: 1px solid #334155;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .time-pills .pill:hover { border-color: #22d3ee; color: #22d3ee; }
+        .time-pills .pill.active { background: #22d3ee; color: #fff; border-color: #22d3ee; }
+
+        /* === Showcase Grid === */
+        .showcase-grid {
+            width: 1600px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            flex: 1;
+        }
+        .showcase-card {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(51, 65, 85, 0.35);
+            border-radius: 14px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            animation: cardIn 0.45s ease-out both;
+        }
+        .showcase-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(34, 211, 238, 0.5);
+            box-shadow: 0 12px 32px -8px rgba(0,0,0,0.5), 0 0 0 1px rgba(34,211,238,0.1);
+        }
+        .showcase-card .poster {
+            height: 220px;
+            background: linear-gradient(135deg, #1e293b, #334155);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 52px; position: relative; overflow: hidden;
+        }
+        .showcase-card .poster::after {
+            content: '';
+            position: absolute; inset: 0;
+            background: linear-gradient(to top, rgba(2,6,23,0.55) 0%, transparent 45%);
+            pointer-events: none;
+        }
+        .showcase-card .poster img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            transition: transform 0.5s ease;
+        }
+        .showcase-card:hover .poster img { transform: scale(1.08); }
+        .showcase-card .body { padding: 16px 18px 20px; }
+        .showcase-card .body h4 {
+            font-size: 16px; font-weight: 600; color: #f1f5f9;
+            margin-bottom: 6px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .showcase-card .body .meta {
+            font-size: 13px; color: #64748b;
+            display: flex; gap: 12px; flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .showcase-card .body .meta span { display: flex; align-items: center; gap: 3px; }
+        .showcase-card .body .price-row {
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .showcase-card .body .price-row .price { font-size: 20px; font-weight: 700; color: #fca5a5; }
+        .showcase-card .body .price-row .hint {
+            font-size: 12px; font-weight: 400; color: #22d3ee;
+        }
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(16px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* === Skeleton === */
+        .sk-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            gap: 20px;
+        }
+        .sk-grid .sk-card {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+        .sk-grid .sk-card .sk-img {
+            height: 190px;
+            background: linear-gradient(90deg, rgba(51,65,85,0.25) 25%, rgba(71,85,105,0.25) 50%, rgba(51,65,85,0.25) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        .sk-grid .sk-card .sk-body { padding: 14px 16px; }
+        .sk-grid .sk-card .sk-body .sk-line {
+            height: 12px; background: rgba(51,65,85,0.3);
+            border-radius: 4px; margin-bottom: 8px;
+        }
+        .sk-grid .sk-card .sk-body .sk-line:last-child { width: 50%; }
+        @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* === Booking Sidebar === */
+        .booking-sidebar {
+            width: 300px; flex-shrink: 0; position: sticky; top: 88px;
+            visibility: visible; opacity: 1; transition: opacity 0.3s, visibility 0.3s;
+        }
+        .booking-sidebar.collapsed { visibility: hidden; opacity: 0; height: 0; overflow: hidden; margin: 0; padding: 0; }
+
+        /* === Schedule List === */
+        .schedule-list { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+        .schedule-item {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.4);
+            border-radius: 10px;
+            padding: 14px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            flex: 1;
+        }
+        .schedule-item:hover { border-color: rgba(34, 211, 238, 0.4); transform: translateX(4px); }
+        .schedule-item.selected { border-color: #22d3ee; background: rgba(6, 182, 212, 0.08); }
+        .schedule-item .info .studio { font-weight: 600; font-size: 15px; color: #e2e8f0; }
+        .schedule-item .info .time { font-size: 13px; color: #64748b; margin-top: 4px; }
+        .schedule-item .action .price { font-size: 20px; font-weight: 700; color: #fca5a5; }
+        .schedule-item .action .buy-link { font-size: 12px; color: #22d3ee; margin-top: 4px; }
+
+        /* === Selected Play Header === */
+        .sel-header {
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            border: 1px solid rgba(51, 65, 85, 0.4);
+            border-radius: 12px;
+            padding: 16px 22px;
+            color: #fff;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .sel-header .avatar {
+            width: 48px; height: 48px; border-radius: 10px;
+            background: rgba(6, 182, 212, 0.12);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px; flex-shrink: 0;
+        }
+        .sel-header .info { flex: 1; }
+        .sel-header .info h3 { font-size: 17px; margin-bottom: 2px; }
+        .sel-header .info p { font-size: 13px; color: #94a3b8; }
+        .sel-header .back {
+            background: rgba(51, 65, 85, 0.4);
+            border: 1px solid rgba(51, 65, 85, 0.4);
+            color: #e2e8f0; padding: 8px 16px; border-radius: 8px;
+            cursor: pointer; font-size: 13px; transition: all 0.2s;
+        }
+        .sel-header .back:hover { background: rgba(51, 65, 85, 0.6); color: #fff; }
+
+        /* === Summary Card === */
+        .summary-card {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.4);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 14px;
+        }
+        .summary-card h4 { font-size: 13px; color: #94a3b8; margin-bottom: 12px; letter-spacing: 0.02em; }
+        .summary-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; }
+        .summary-row .label { color: #64748b; }
+        .summary-row .value { font-weight: 500; color: #e2e8f0; }
+        .summary-total { font-size: 22px; font-weight: 700; color: #fca5a5; text-align: center; padding: 10px 0 4px; }
+        .summary-submit {
+            width: 100%; padding: 14px; font-size: 16px; font-weight: 600;
+            border: none; border-radius: 12px;
+            background: linear-gradient(135deg, #22d3ee, #06b6d4);
+            color: #fff; cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 14px rgba(6, 182, 212, 0.3);
+            margin-top: 6px;
+        }
+        .summary-submit:hover { box-shadow: 0 6px 20px rgba(6, 182, 212, 0.45); transform: translateY(-1px); }
+        .summary-submit:disabled { background: #334155; color: #64748b; cursor: not-allowed; box-shadow: none; transform: none; }
+
+        /* === Empty State === */
+        .empty-icon { font-size: 52px; margin-bottom: 14px; }
+        .empty-text { font-size: 14px; color: #64748b; margin-bottom: 14px; }
+        .retry-btn {
+            padding: 8px 24px; border: 1px solid #334155; border-radius: 8px;
+            background: rgba(15, 23, 42, 0.6); color: #94a3b8;
+            cursor: pointer; font-size: 13px; transition: all 0.2s;
+        }
+        .retry-btn:hover { border-color: #22d3ee; color: #22d3ee; }
+
+        /* === Seat Section === */
+        .seat-section {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.4);
+            border-radius: 12px;
+            padding: 16px;
+            flex: 1;
+        }
+        .stage-label {
+            text-align: center; font-size: 11px; color: #64748b; font-weight: 500;
+            background: rgba(51, 65, 85, 0.25);
+            padding: 7px; border-radius: 6px;
+            margin-bottom: 18px; letter-spacing: 5px;
+        }
+        .seat-info-bar {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(51, 65, 85, 0.4);
+            border-radius: 10px;
+            padding: 12px 18px;
+            margin-bottom: 14px;
+            display: flex; gap: 20px; flex-wrap: wrap;
+        }
+        .seat-info-bar .item { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #cbd5e1; }
+        .seat-info-bar .item .il { color: #64748b; }
+        .seat-bottom-bar {
+            margin-top: 14px; padding-top: 14px;
+            border-top: 1px solid rgba(30, 41, 59, 0.4);
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+        }
+        .seat-bottom-bar .selected-info { font-size: 13px; color: #cbd5e1; }
+        .seat-bottom-bar .total-area { text-align: right; }
+        .seat-bottom-bar .total-area .tl { font-size: 12px; color: #64748b; }
+        .seat-bottom-bar .total-area .tv { font-size: 24px; font-weight: 700; color: #fca5a5; }
+        .seat-bottom-bar .confirm-btn { padding: 10px 32px; border-radius: 10px; }
+
+        /* === Zone === */
+        .zone-section { margin-bottom: 10px; }
+        .zone-label {
+            font-size: 12px; color: #94a3b8;
+            padding: 7px 12px;
+            background: rgba(15,23,42,0.4);
+            border: 1px solid #334155; border-radius: 8px;
+            margin-bottom: 8px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .zone-label .zp { color: #fca5a5; font-weight: 600; font-size: 13px; }
+
+        /* === Schedule Group (date view) === */
+        .sched-group { margin-bottom: 28px; }
+        .sched-group .sg-header { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+        .sched-group .sg-header .sg-poster { width:44px; height:60px; border-radius:8px; background:linear-gradient(135deg,#1e293b,#334155); overflow:hidden; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:22px; }
+        .sched-group .sg-header .sg-poster img { width:100%; height:100%; object-fit:cover; }
+        .sched-group .sg-header .sg-info h3 { font-size:16px; color:#f1f5f9; margin-bottom:2px; }
+        .sched-group .sg-header .sg-info .sg-meta { font-size:12px; color:#64748b; }
+        .sched-group .sg-header .sg-info .sg-price { font-size:14px; color:#fca5a5; font-weight:600; margin-top:3px; }
+        .sched-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+        .sched-slot { background:rgba(15,23,42,0.6); border:1px solid rgba(51,65,85,0.4); border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s; text-align:center; }
+        .sched-slot:hover { border-color:rgba(34,211,238,0.4); transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,0,0,0.2); }
+        .sched-slot .ss-time { font-size:17px; font-weight:700; color:#e2e8f0; }
+        .sched-slot .ss-studio { font-size:11px; color:#64748b; margin-top:3px; }
+        .sched-slot .ss-price { font-size:14px; font-weight:600; color:#fca5a5; margin-top:5px; }
+
+        /* === Success Overlay === */
+        .success-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(6px);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 9999; opacity: 0; visibility: hidden;
+            transition: all 0.3s;
+        }
+        .success-overlay.show { opacity: 1; visibility: visible; }
+        .success-box {
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(51, 65, 85, 0.4);
+            border-radius: 20px;
+            padding: 44px 38px;
+            text-align: center;
+            max-width: 400px; width: 90%;
+            transform: scale(0.8); transition: transform 0.3s;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .success-overlay.show .success-box { transform: scale(1); }
+        .success-box .check {
+            width: 72px; height: 72px; border-radius: 50%; background: #10b981;
+            display: flex; align-items: center; justify-content: center;
+            margin: 0 auto 22px; font-size: 36px; color: #fff;
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+        .success-box h2 { font-size: 22px; margin-bottom: 10px; color: #f1f5f9; }
+        .success-box p { font-size: 14px; color: #94a3b8; margin-bottom: 26px; }
+        .success-box .btn-group { display: flex; gap: 14px; justify-content: center; }
+        .success-box .btn-group button { padding: 10px 28px; border-radius: 10px; font-size: 14px; cursor: pointer; border: none; transition: all 0.2s; }
+        .success-box .btn-group .btn-primary { background: linear-gradient(135deg, #22d3ee, #06b6d4); color: #fff; font-weight: 600; box-shadow: 0 4px 14px rgba(6, 182, 212, 0.3); }
+        .success-box .btn-group .btn-primary:hover { box-shadow: 0 6px 20px rgba(6, 182, 212, 0.45); transform: translateY(-1px); }
+        .success-box .btn-group .btn-secondary { background: rgba(51,65,85,0.5); color: #cbd5e1; }
+
+        /* === Modal === */
+        .modal-overlay.show { display: flex; }
+        .modal-box h4 { font-size: 16px; margin-bottom: 18px; color: #f1f5f9; }
+        .modal-box .popup-row { display: flex; justify-content: space-between; padding: 7px 0; font-size: 13px; }
+        .modal-box .popup-row .pl { color: #64748b; }
+        .modal-box .popup-row .pv { font-weight: 500; color: #e2e8f0; }
+        .modal-box .popup-total {
+            border-top: 1px solid rgba(30, 41, 59, 0.4);
+            margin-top: 14px; padding-top: 14px;
+            display: flex; justify-content: space-between; font-size: 17px; font-weight: 700;
+        }
+        .modal-box .popup-total .ptv { color: #fca5a5; }
+        .modal-box .popup-actions { margin-top: 18px; display: flex; gap: 10px; }
+        .modal-box .popup-actions button { flex: 1; padding: 10px; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+        .modal-box .popup-actions .btn-select { background: linear-gradient(135deg, #22d3ee, #06b6d4); color: #fff; font-weight: 600; }
+        .modal-box .popup-actions .btn-select:hover { box-shadow: 0 4px 14px rgba(6, 182, 212, 0.3); }
+        .modal-box .popup-actions .btn-select.selected { background: linear-gradient(135deg, #f43f5e, #e11d48); color: #fff; }
+        .modal-box .popup-actions .btn-cancel { background: rgba(51,65,85,0.5); color: #94a3b8; }
+        .modal-box .popup-actions .btn-cancel:hover { background: rgba(51,65,85,0.7); color: #e2e8f0; }
+
+        /* === Date Filter === */
+        .date-filter-wrap { position:relative; display:inline-block; }
+        .date-filter-wrap input[type="date"]::-webkit-calendar-picker-indicator {
+            position:absolute; right:0; top:0; width:100%; height:100%;
+            opacity:0; cursor:pointer;
+        }
+        .date-filter-wrap input[type="date"] { padding:7px 36px 7px 12px; color-scheme:dark; }
+        .date-filter-wrap::after {
+            content:''; position:absolute; right:12px; top:50%; transform:translateY(-50%);
+            width:12px; height:12px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat:no-repeat; background-position:center;
+            pointer-events:none;
+        }
+
+        /* === Remove Tailwind focus rings === */
+        .booking-page *,
+        .booking-page *::before,
+        .booking-page *::after { --tw-ring-color: transparent !important; --tw-ring-shadow: 0 0 #0000 !important; }
+        .booking-page *:focus,
+        .booking-page *:focus-visible,
+        .booking-page *:focus-within { outline: none !important; box-shadow: none !important; }
+
+        @media (max-width: 768px) {
+            .booking-layout { flex-direction: column; gap: 14px; }
+            .booking-sidebar { width: 100%; position: static; }
+            .seat-map { justify-content: flex-start; }
+            .booking-page { padding: 12px; }
+            .showcase-grid { grid-template-columns: repeat(2, 1fr); }
+            .step-bar { width: 100%; }
+            .filter-bar .field { min-width: 100px; font-size: 12px; }
+        }
+        .dropdown-item {
+            padding: 6px 14px; border-radius: 4px; font-size: 13px;
+            cursor: pointer; color: #94a3b8; display: block;
+        }
+        .dropdown-item:hover { background: rgba(34,211,238,0.1); color: #22d3ee; }
+        .dropdown-item.active { background: rgba(34,211,238,0.15); color: #22d3ee; }
+    </style>
+</head>
+<body>
+<div class="absolute top-0 right-0 w-[500px] h-[500px] bg-cyan-600/10 blur-[120px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="absolute bottom-0 left-0 w-[300px] h-[300px] bg-indigo-600/10 blur-[100px] rounded-full pointer-events-none" style="position:fixed;"></div>
+<div class="customer-header">
+    <a href="index.html" class="brand">
+        <iconify-icon icon="solar:planet-3-bold-duotone"></iconify-icon>
+        TTMS<span>智脑</span>
+    </a>
+    <div class="customer-nav">
+        <a href="index.html">首页</a>
+        <a href="booking.html">在线购票</a>
+        <a href="ranking.html">榜单</a>
+        <a href="orders.html">我的订单</a>
+        <a href="profile.html">个人中心</a>
+        <span class="user-name" id="userName"></span>
+        <a href="#" id="logoutBtn">退出</a>
+        <a href="contact.html">联系</a>
+    </div>
+</div>
+
+<div class="booking-page">
+    <div class="step-bar">
+        <div style="display:flex;align-items:center;gap:10px;">
+            <iconify-icon icon="solar:calendar-mark-bold-duotone" style="color:#22d3ee;font-size:20px;"></iconify-icon>
+            <span style="color:#f1f5f9;font-weight:500;font-size:14px;" id="currentDateDisplay"></span>
+        </div>
+        <div class="step-indicator" style="margin:0;border:none;background:transparent;backdrop-filter:none;">
+            <div class="step-dot active" id="step1Dot"><span class="num"><span>1</span></span><span class="label-text">选择剧目</span></div>
+            <div class="step-dot" id="step2Dot"><span class="num"><span>2</span></span><span class="label-text">选择场次</span></div>
+            <div class="step-dot" id="step3Dot"><span class="num"><span>3</span></span><span class="label-text">选择座位</span></div>
+            <div class="step-dot" id="step4Dot"><span class="num"><span>4</span></span><span class="label-text">确认订单</span></div>
+        </div>
+    </div>
+
+    <div class="booking-layout">
+        <div class="booking-main">
+            <!-- Step 1: 选择剧目 -->
+            <div class="booking-step active" id="step1">
+                <div class="filter-bar">
+                    <input type="text" id="searchInput" placeholder="搜索剧目名称..." onkeyup="if(event.keyCode===13) loadPlays()" class="field" style="flex:1;min-width:140px;">
+                    <div class="dropdown-wrap" style="position:relative;">
+                        <button class="field" id="type-btn" onclick="toggleTypeDropdown()" style="display:flex;align-items:center;gap:4px;cursor:pointer;">全部分类 <iconify-icon icon="solar:alt-arrow-down-linear" class="text-xs" style="color:#64748b;"></iconify-icon></button>
+                        <div class="dropdown-menu" id="type-menu" style="display:none;background:#1e293b;border:1px solid #334155;border-radius:8px;padding:4px;z-index:9999;min-width:130px;box-shadow:0 8px 24px rgba(0,0,0,0.4);">
+                            <div class="dropdown-item" data-value="" onclick="selectTypeFromMenu(this)">全部分类</div>
+                        </div>
+                        <input type="hidden" id="typeSelect" value="">
+                    </div>
+                    <span class="date-filter-wrap">
+                        <input type="date" id="dateFilter" onchange="loadPlays()" class="field" style="font-family:'Segoe UI','Microsoft YaHei',sans-serif;">
+                    </span>
+                    <select id="studioFilter" onchange="loadPlays()" class="field" style="min-width:110px;">
+                        <option value="">全部影院</option>
+                    </select>
+                    <button onclick="loadPlays()" class="field-btn">查询</button>
+                </div>
+                <div class="time-pills" id="timeFilters">
+                    <button class="pill active" data-filter="all" onclick="setTimeFilter('all',this)">全部</button>
+                    <button class="pill" data-filter="thisMonth" onclick="setTimeFilter('thisMonth',this)">本月</button>
+                    <button class="pill" data-filter="nextMonth" onclick="setTimeFilter('nextMonth',this)">下月</button>
+                </div>
+                <div class="showcase-grid" id="playGrid"></div>
+                <div id="scheduleResult" style="display:none;"></div>
+            </div>
+
+            <!-- Step 2: 选择场次 -->
+            <div class="booking-step" id="step2">
+                <div class="sel-header">
+                    <div class="avatar" id="selectedPlayIcon">🎭</div>
+                    <div class="info">
+                        <h3 id="selectedPlayName">--</h3>
+                        <p id="selectedPlayMeta">--</p>
+                    </div>
+                    <button class="back" onclick="goToStep(1)">← 更换剧目</button>
+                </div>
+                <div class="schedule-list" id="scheduleList"></div>
+            </div>
+
+            <!-- Step 3: 选择座位 -->
+            <div class="booking-step" id="step3">
+    <div class="seat-info-bar">
+        <div class="item"><span>🎫</span><span><span class="il">剧目：</span><strong id="s3PlayName">--</strong></span></div>
+        <div class="item"><span>🏛</span><span><span class="il">场馆：</span><strong id="s3Studio">--</strong></span></div>
+        <div class="item"><span>📅</span><span><span class="il">时间：</span><strong id="s3Time">--</strong></span></div>
+        <button class="back" onclick="goToStep(2)" style="margin-left:auto;">← 更换场次</button>
+    </div>
+                <div class="seat-section">
+                    <div class="stage-label">—— 舞 台 ——</div>
+                    <div class="seat-map" id="seatMap">
+                        <div id="seatMapZones">
+                            <div class="zone-section" id="zoneVip">
+                                <div class="zone-label">✨ VIP区 <span class="zp" id="priceVip">--</span></div>
+                                <div id="zoneVipRows"></div>
+                            </div>
+                            <div class="zone-section" id="zoneRegular">
+                                <div class="zone-label">● 普通区 <span class="zp" id="priceRegular">--</span></div>
+                                <div id="zoneRegularRows"></div>
+                            </div>
+                            <div class="zone-section" id="zoneEconomy">
+                                <div class="zone-label">○ 经济区 <span class="zp" id="priceEconomy">--</span></div>
+                                <div id="zoneEconomyRows"></div>
+                            </div>
+                        </div>
+                        <div id="seatMapMessage" style="display:none;text-align:center;padding:40px 20px;"></div>
+                    </div>
+                    <div class="seat-legend" style="margin-top:16px;">
+                        <div class="seat-legend-item"><div class="seat available"></div>可选</div>
+                        <div class="seat-legend-item"><div class="seat selected"></div>已选</div>
+                        <div class="seat-legend-item"><div class="seat locked"></div>已锁定</div>
+                        <div class="seat-legend-item"><div class="seat sold"></div>已售</div>
+                        <div class="seat-legend-item"><div class="seat unavailable"></div>不可选</div>
+                    </div>
+                    <div class="seat-bottom-bar">
+                        <div class="selected-info">
+                            <selected_seats><span id="s3Selected">暂未选择座位</span></selected_seats>
+                            <div style="font-size:12px;color:#999;margin-top:4px;" id="s3MaxHint">最多可选6个座位</div>
+                        </div>
+                        <div class="total-area">
+                            <div class="total-label">合计</div>
+                            <total_price><div class="total-value" id="s3Total">￥0.00</div></total_price>
+                        </div>
+                        <button class="btn-primary confirm-btn" onclick="goToStep(4)">确认选座</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 4: 确认订单 -->
+            <div class="booking-step" id="step4">
+                <div class="summary-card">
+                    <h4>🎫 剧目信息</h4>
+                    <div class="summary-row"><span class="label">剧目名称</span><span class="value" id="sumPlayName">--</span></div>
+                    <div class="summary-row"><span class="label">演出场馆</span><span class="value" id="sumStudio">--</span></div>
+                    <div class="summary-row"><span class="label">演出时间</span><span class="value" id="sumTime">--</span></div>
+                </div>
+                <div class="summary-card">
+                    <h4>💺 座位信息</h4>
+                    <div id="sumSeats"></div>
+                    <div class="summary-row"><span class="label">座位数量</span><span class="value" id="sumCount">0 座</span></div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-total" id="sumTotal">￥0.00</div>
+                    <button class="summary-submit" id="submitBtn" onclick="submitOrder()">确认并支付</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 座位价格弹窗 -->
+        <div class="modal-overlay" id="pricePopup" onclick="if(event.target===this)closePricePopup()">
+            <div class="modal-box">
+                <h4 id="popupSeatTitle">座位详情</h4>
+                <div class="popup-row"><span class="pl">区域</span><span class="pv" id="popupZone">--</span></div>
+                <div class="popup-row"><span class="pl">基础票价</span><span class="pv" id="popupBasePrice">--</span></div>
+                <div class="popup-row"><span class="pl">区域调价</span><span class="pv" id="popupZoneAdj">--</span></div>
+                <div class="popup-row"><span class="pl">服务费 (5%)</span><span class="pv" id="popupFee">--</span></div>
+                <div class="popup-total"><span>合计</span><span class="ptv" id="popupTotal">--</span></div>
+                <div class="popup-actions">
+                    <button class="btn-cancel" onclick="closePricePopup()">取消</button>
+                    <button class="btn-select" id="popupSelectBtn" onclick="confirmSelectSeat()">选择此座</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧摘要（订单小窗） -->
+        <div class="booking-sidebar collapsed" id="orderSidebar">
+            <div class="summary-card">
+                <h4>🎫 当前选择</h4>
+                <div class="summary-row"><span class="label">剧目</span><span class="value" id="sidePlayName">--</span></div>
+                <div class="summary-row"><span class="label">场次</span><span class="value" id="sideSchedule">--</span></div>
+                <div class="summary-row"><span class="label">座位</span><span class="value" id="sideSeats">未选择</span></div>
+                <div style="border-top:1px solid rgba(30,41,59,0.5);margin:12px 0;padding-top:12px;">
+                    <div class="summary-row"><span class="label">数量</span><span class="value" id="sideCount">0 座</span></div>
+                    <div class="summary-total" id="sideTotal" style="font-size:20px;">￥0.00</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="success-overlay" id="successOverlay">
+    <div class="success-box">
+        <div class="check">✓</div>
+        <h2>购票成功！</h2>
+        <p id="successMsg">您的订单已提交，请凭订单号到剧院取票。</p>
+        <div class="btn-group">
+            <button class="btn-secondary" onclick="closeSuccess()">继续购票</button>
+            <button class="btn-primary" onclick="closeSuccess();window.location.href='orders.html'">查看订单</button>
+        </div>
+    </div>
+</div>
+
+<footer class="customer-footer">
+    <p>TTMS剧院票务管理系统 · 全栈智脑</p>
+</footer>
+
+<script src="/js/api.js"></script>
+<script>
+    const customer = JSON.parse(sessionStorage.getItem('customer') || '{}');
+    document.getElementById('userName').textContent = customer.name || '用户';
+    if (!customer.id) window.location.href = 'login.html';
+
+    let plays = [];
+    let selectedPlay = null;
+    let selectedSchedule = null;
+    let selectedSeats = [];
+    let tickets = [];
+    let currentStep = 1;
+    let maxRow = 0, maxCol = 0;
+    let currentTimeFilter = 'all';
+    const MAX_SEATS = 6;
+    const SERVICE_FEE_RATE = 0.05;
+    const ZONE_CONFIG = { vip: { label: 'VIP区', ratio: 0.3, priceMultiplier: 1.3 }, regular: { label: '普通区', ratio: 0.7, priceMultiplier: 1.0 }, economy: { label: '经济区', ratio: 1.0, priceMultiplier: 0.85 } };
+
+    function getZone(row) {
+        if (row <= Math.ceil(maxRow * ZONE_CONFIG.vip.ratio)) return 'vip';
+        if (row <= Math.ceil(maxRow * ZONE_CONFIG.regular.ratio)) return 'regular';
+        return 'economy';
+    }
+
+    function getZonePrice(zone, basePrice) {
+        const m = ZONE_CONFIG[zone].priceMultiplier;
+        const adjusted = basePrice * m;
+        const fee = adjusted * SERVICE_FEE_RATE;
+        return { adjusted: Math.round(adjusted * 100) / 100, fee: Math.round(fee * 100) / 100, total: Math.round((adjusted + fee) * 100) / 100, multiplier: m };
+    }
+
+    function isBlockedSeat(row, col) {
+        if (row === 1 && col === 1) return true;
+        if (row === 1 && col === maxCol && maxCol > 1) return true;
+        if (row === maxRow && col === Math.ceil(maxCol / 2) && maxCol > 3) return true;
+        return false;
+    }
+
+    let popupTarget = null;
+
+    const PLAY_POSTER_MAP = {
+        'Dream of Red Chamber': 'https://tse2-mm.cn.bing.net/th/id/OIP-C.G3XGrcFYcAHZtJ3OrCl2zAHaKX?o=7rm=3&rs=1&pid=ImgDetMain&o=7&rm=3',
+        'Swan Lake': 'https://ts3.tc.mm.bing.net/th/id/OIP-C.TNOu7rhHCOZKUsQKTBDd7gHaNK?rs=1&pid=ImgDetMain&o=7&rm=3',
+        'Carmen': 'https://ts2.tc.mm.bing.net/th/id/OIP-C.hQQaPGda1LK4WHO0LtlOxAHaKX?rs=1&pid=ImgDetMain&o=7&rm=3',
+        'Butterfly Lovers': 'https://so1.360tres.com/t010148ea9cbe0798b4.jpg'
+    };
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await api.customer.logout();
+        sessionStorage.removeItem('customer');
+        window.location.href = 'login.html';
+    });
+
+
+
+    function renderSkeletons(count) {
+        return '<div class="sk-grid">' + Array(count).fill(0).map(() => `
+            <div class="sk-card">
+                <div class="sk-img"></div>
+                <div class="sk-body">
+                    <div class="sk-line"></div>
+                    <div class="sk-line"></div>
+                </div>
+            </div>`).join('') + '</div>';
+    }
+
+    function typeIcon(t) {
+        return t === '话剧' ? '🎪' : t === '舞剧' ? '💃' : t === '歌剧' ? '🎵' : t === '音乐会' ? '🎻' : t === '影视' ? '🎬' : t === '戏曲' ? '🎎' : t === '儿童剧' ? '🧸' : t === '音乐剧' ? '🎶' : t === '芭蕾舞剧' ? '🩰' : '🎭';
+    }
+    function initDateDisplay() {
+        const now = new Date();
+        const month = now.getMonth() + 1;
+        const day = now.getDate();
+        const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+        const wd = weekdays[now.getDay()];
+        document.getElementById('currentDateDisplay').textContent = month + '月' + day + '日 星期' + wd;
+    }
+
+    function formatDate(dateStr) {
+        if (!dateStr) return '--';
+        const d = new Date(dateStr);
+        if (isNaN(d)) return '--';
+        const month = d.getMonth() + 1;
+        const day = d.getDate();
+        const hours = String(d.getHours()).padStart(2, '0');
+        const mins = String(d.getMinutes()).padStart(2, '0');
+        return month + '月' + day + '日 ' + hours + ':' + mins;
+    }
+
+    function setTimeFilter(filter, btn) {
+        currentTimeFilter = filter;
+        document.querySelectorAll('#timeFilters .pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        loadPlays();
+    }
+
+    function filterPlaysByTime(playList) {
+        if (currentTimeFilter === 'all') return playList;
+        const now = new Date();
+        const thisMonth = now.getMonth();
+        const thisYear = now.getFullYear();
+        const nextMonth = thisMonth === 11 ? 0 : thisMonth + 1;
+        const nextYear = thisMonth === 11 ? thisYear + 1 : thisYear;
+        return playList.filter(p => {
+            const schedules = window._allSchedulesByPlay[p.id];
+            if (!schedules || schedules.length === 0) return false;
+            return schedules.some(s => {
+                if (!s.showTime) return false;
+                const d = new Date(s.showTime);
+                if (currentTimeFilter === 'thisMonth') return d.getFullYear() === thisYear && d.getMonth() === thisMonth;
+                if (currentTimeFilter === 'nextMonth') return d.getFullYear() === nextYear && d.getMonth() === nextMonth;
+                return true;
+            });
+        });
+    }
+
+    async function loadPlays() {
+        const search = document.getElementById('searchInput').value;
+        const type = document.getElementById('typeSelect').value;
+        const dateVal = document.getElementById('dateFilter').value;
+        const studioVal = document.getElementById('studioFilter').value;
+        const grid = document.getElementById('playGrid');
+        const resultContainer = document.getElementById('scheduleResult');
+
+        grid.innerHTML = renderSkeletons(6);
+        resultContainer.style.display = 'none';
+        resultContainer.innerHTML = '';
+
+        try {
+            if (dateVal) {
+                const schedRes = await api.schedule.list();
+                let allSchedules = (schedRes && schedRes.data) || [];
+
+                const filterDate = dateVal + 'T00:00:00';
+                const nextDate = dateVal + 'T23:59:59';
+
+                if (studioVal) {
+                    allSchedules = allSchedules.filter(s => String(s.studioId) === studioVal);
+                }
+
+                allSchedules = allSchedules.filter(s => {
+                    if (!s.showTime) return false;
+                    const st = new Date(s.showTime).getTime();
+                    return st >= new Date(filterDate).getTime() && st <= new Date(nextDate).getTime();
+                });
+
+                allSchedules.sort((a, b) => new Date(a.showTime) - new Date(b.showTime));
+
+                if (allSchedules.length === 0) {
+                    grid.style.display = 'none';
+                    resultContainer.style.display = 'block';
+                    resultContainer.innerHTML = '<div style="text-align:center;padding:60px 20px;"><div class="empty-icon">🎭</div><div class="empty-text">' + dateVal + '当天' + (studioVal ? document.getElementById('studioFilter').selectedOptions[0].text : '全部影院') + '暂无电影演出安排</div><button class="retry-btn" onclick="loadPlays()">刷新</button></div>';
+                    return;
+                }
+
+                const playIds = [...new Set(allSchedules.map(s => s.playId))];
+                const playRes = await api.play.list();
+                const plays = (playRes && playRes.data) || [];
+                const playMap = {};
+                plays.forEach(p => { playMap[p.id] = p; });
+
+                const grouped = {};
+                allSchedules.forEach(s => {
+                    if (!grouped[s.playId]) grouped[s.playId] = [];
+                    grouped[s.playId].push(s);
+                });
+
+                grid.style.display = 'none';
+                resultContainer.style.display = 'block';
+
+                let html = '';
+                const groupKeys = Object.keys(grouped).sort((a, b) => {
+                    const playA = playMap[a]; const playB = playMap[b];
+                    return (playA ? grouped[a][0].showTime : '') > (playB ? grouped[b][0].showTime : '') ? 1 : -1;
+                });
+
+                groupKeys.forEach(playId => {
+                    const ss = grouped[playId];
+                    const play = playMap[playId];
+                    if (!play) return;
+                    const posterUrl = play.poster || PLAY_POSTER_MAP[play.name] || '';
+                    html += '<div class="sched-group">';
+                    html += '<div class="sg-header">';
+                    html += '<div class="sg-poster">' + (posterUrl ? '<img src="' + posterUrl + '" onerror="this.parentElement.textContent=\'🎭\'">' : '🎭') + '</div>';
+                    html += '<div class="sg-info"><h3>' + play.name + '</h3>';
+                    html += '<div class="sg-meta">' + (play.type || '--') + ' · ' + (play.duration || '--') + '分钟</div>';
+                    html += '<div class="sg-price">￥' + play.price + '</div></div></div>';
+                    html += '<div class="sched-grid">';
+                    ss.forEach(s => {
+                        const t = new Date(s.showTime);
+                        const timeStr = String(t.getHours()).padStart(2,'0') + ':' + String(t.getMinutes()).padStart(2,'0');
+                        html += '<div class="sched-slot" onclick="selectPlayAndSchedule(' + playId + ',' + s.id + ')">';
+                        html += '<div class="ss-time">' + timeStr + '</div>';
+                        html += '<div class="ss-studio">🏛 ' + (s.studioName || '演出厅') + '</div>';
+                        html += '<div class="ss-price">￥' + (s.price || play.price) + '</div>';
+                        html += '</div>';
+                    });
+                    html += '</div></div>';
+                });
+
+                resultContainer.innerHTML = html;
+            } else {
+                const [playRes, schedRes] = await Promise.all([
+                    api.play.list(search, type),
+                    api.schedule.list()
+                ]);
+                const allSchedules = (schedRes && schedRes.data) || [];
+                const map = {};
+                allSchedules.forEach(s => {
+                    if (!map[s.playId]) map[s.playId] = [];
+                    map[s.playId].push(s);
+                });
+                window._allSchedulesByPlay = map;
+
+                if (playRes && playRes.data) {
+                    let filtered = playRes.data.filter(p => p.status === 1);
+                    filtered = filterPlaysByTime(filtered);
+                    if (filtered.length > 0) {
+                        grid.style.display = '';
+                        grid.innerHTML = filtered.map((p, idx) => {
+                            const posterUrl = p.poster || PLAY_POSTER_MAP[p.name] || '';
+                            const tIcon = typeIcon(p.type);
+                            return `
+                                <div class="showcase-card" onclick="selectPlay(${p.id})" title="点击选择《${p.name}》" style="animation-delay:${idx * 0.06}s;">
+                                    <div class="badge">${p.type || '剧目'}</div>
+                                    <div class="poster">${posterUrl ? `<img src="${posterUrl}" onerror="this.parentElement.innerHTML='${tIcon}'">` : tIcon}</div>
+                                    <div class="body">
+                                        <h4>${p.name}</h4>
+                                        <div class="meta">
+                                            <span>${tIcon} ${p.type || '--'}</span>
+                                            <span>⏱ ${p.duration || '--'}分钟</span>
+                                        </div>
+                                        <div class="price-row">
+                                            <span class="price">￥${p.price}</span>
+                                            <span class="hint">选座购票 →</span>
+                                        </div>
+                                    </div>
+                                </div>`;
+                        }).join('');
+                    } else {
+                        grid.style.display = '';
+                        grid.innerHTML = '<div style="text-align:center;grid-column:1/-1;padding:50px 20px;"><div class="empty-icon">🎭</div><div class="empty-text">暂无上架剧目</div><button class="retry-btn" onclick="loadPlays()">刷新列表</button></div>';
+                    }
+                } else {
+                    grid.style.display = '';
+                    grid.innerHTML = '<div style="text-align:center;grid-column:1/-1;padding:50px 20px;"><div class="empty-icon">😵</div><div class="empty-text">加载失败，请重试</div><button class="retry-btn" onclick="loadPlays()">重新加载</button></div>';
+                }
+            }
+        } catch (e) {
+            grid.style.display = dateVal ? 'none' : '';
+            const container = dateVal ? resultContainer : grid;
+            container.style.display = 'block';
+            container.innerHTML = '<div style="text-align:center;grid-column:1/-1;padding:50px 20px;"><div class="empty-icon">😵</div><div class="empty-text">网络异常，请检查连接后重试</div><button class="retry-btn" onclick="loadPlays()">重新加载</button></div>';
+        }
+    }
+
+    async function selectPlayAndSchedule(playId, scheduleId) {
+        try {
+            const playRes = await api.play.get(playId);
+            if (playRes && playRes.data) {
+                selectedPlay = playRes.data;
+            }
+            const schedRes = await api.schedule.get(scheduleId);
+            if (schedRes && schedRes.data) {
+                const s = schedRes.data;
+                const studioName = s.studioName || '演出厅';
+                const price = s.price || selectedPlay?.price || 0;
+                const showTime = formatDate(s.showTime);
+                selectedSchedule = { id: scheduleId, studioName, price, showTime };
+                setTimeout(() => selectSchedule(scheduleId, studioName, price, showTime), 100);
+            }
+        } catch (e) {
+            showAlert('加载场次信息失败', 'error');
+        }
+    }
+
+    async function initStudioDropdown() {
+        try {
+            const res = await api.studio.list();
+            if (res && res.data) {
+                const sel = document.getElementById('studioFilter');
+                sel.innerHTML = '<option value="">全部影院</option>';
+                res.data.forEach(s => {
+                    if (s.status === 1) {
+                        const opt = document.createElement('option');
+                        opt.value = s.id;
+                        opt.textContent = s.name;
+                        sel.appendChild(opt);
+                    }
+                });
+            }
+        } catch (e) {
+            console.error('加载影院列表失败', e);
+        }
+    }
+
+    async function selectPlay(playId) {
+        selectedPlay = null;
+        selectedSchedule = null;
+        selectedSeats = [];
+        const res = await api.play.get(playId);
+        if (!res || !res.data) { alert('获取剧目信息失败'); return; }
+        selectedPlay = res.data;
+
+        document.getElementById('selectedPlayIcon').textContent = '🎭';
+        document.getElementById('selectedPlayName').textContent = selectedPlay.name;
+        document.getElementById('selectedPlayMeta').textContent = (selectedPlay.type || '--') + ' · ' + (selectedPlay.duration || '--') + '分钟';
+        document.getElementById('sidePlayName').textContent = selectedPlay.name;
+        document.getElementById('sideSchedule').textContent = '请选择场次';
+        document.getElementById('sideSeats').textContent = '未选择';
+        document.getElementById('sideCount').textContent = '0 座';
+        document.getElementById('sideTotal').textContent = '￥0.00';
+        document.getElementById('s3PlayName').textContent = selectedPlay.name;
+        document.getElementById('s3Studio').textContent = '--';
+        document.getElementById('s3Time').textContent = '--';
+        document.getElementById('s3Selected').textContent = '暂未选择座位';
+        document.getElementById('s3Total').textContent = '￥0.00';
+
+        const scheduleList = document.getElementById('scheduleList');
+        scheduleList.innerHTML = '<p style="text-align:center;color:#999;padding:40px 0;">正在加载场次...</p>';
+        await loadSchedules();
+        goToStep(2);
+    }
+
+    async function loadSchedules() {
+        if (!selectedPlay) return;
+        const list = document.getElementById('scheduleList');
+        try {
+            const res = await api.schedule.list(selectedPlay.id, '');
+            if (res && res.data && res.data.length > 0) {
+                const upcoming = res.data.filter(s => s.status < 3);
+                if (upcoming.length > 0) {
+                    list.innerHTML = upcoming.map((s, idx) => `
+                        <div class="schedule-item" onclick="selectSchedule(${s.id}, '${s.studioName || '演出厅'}', ${s.price || 0}, '${formatDate(s.showTime)}')" style="animation:${'fadeUp 0.3s ease-out ' + (idx * 0.05) + 's both'};">
+                            <div class="info">
+                                <div class="studio">🏛 ${s.studioName || '演出厅'}</div>
+                                <div class="time">📅 ${formatDate(s.showTime)} · ￥${s.price || 0}</div>
+                            </div>
+                            <div class="action">
+                                <div class="price">￥${s.price || 0}</div>
+                                <div class="buy-link">选座购票 →</div>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    list.innerHTML = '<div style="text-align:center;padding:50px 20px;"><div class="empty-icon">📅</div><div class="empty-text">该剧目暂无即将开演的场次</div></div>';
+                }
+            } else {
+                list.innerHTML = '<div style="text-align:center;padding:50px 20px;"><div class="empty-icon">📅</div><div class="empty-text">该剧目暂无演出场次</div></div>';
+            }
+        } catch (e) {
+            list.innerHTML = '<div style="text-align:center;padding:50px 20px;"><div class="empty-icon">😵</div><div class="empty-text">加载场次失败</div><button class="retry-btn" onclick="loadSchedules()">重新加载</button></div>';
+        }
+    }
+
+    async function selectSchedule(scheduleId, studioName, price, showTime) {
+        await unlockSelectedSeats();
+        selectedSchedule = { id: scheduleId, studioName, price, showTime };
+        selectedSeats = [];
+
+        document.getElementById('sideSchedule').textContent = studioName + ' ' + showTime;
+        document.getElementById('sideSeats').textContent = '请选择座位';
+
+        document.getElementById('s3PlayName').textContent = selectedPlay ? selectedPlay.name : '--';
+        document.getElementById('s3Studio').textContent = studioName;
+        document.getElementById('s3Time').textContent = showTime;
+        document.getElementById('s3Selected').textContent = '暂未选择座位';
+        document.getElementById('s3Total').textContent = '￥0.00';
+
+        try {
+            const res = await api.ticket.listBySchedule(scheduleId);
+            if (res && res.data && res.data.length > 0) {
+                tickets = res.data;
+                maxRow = Math.max(...tickets.map(t => t.seatRow || 0));
+                maxCol = Math.max(...tickets.map(t => t.seatCol || 0));
+
+                const basePrice = price || 0;
+                const zones = ['vip', 'regular', 'economy'];
+                zones.forEach(z => {
+                    const zp = getZonePrice(z, basePrice);
+                    document.getElementById('price' + z.charAt(0).toUpperCase() + z.slice(1)).textContent = '￥' + zp.adjusted.toFixed(2);
+                });
+
+                if (maxRow < 1 || maxCol < 1) {
+                    document.getElementById('seatMapZones').style.display = 'none';
+                    document.getElementById('seatMapMessage').innerHTML = '<div class="empty-icon">💺</div><div class="empty-text">座位数据异常（无法读取座位行列信息），请尝试重新生成该场次的门票</div>';
+                    document.getElementById('seatMapMessage').style.display = 'block';
+                } else {
+                    document.getElementById('seatMapMessage').style.display = 'none';
+                    document.getElementById('seatMapZones').style.display = '';
+                    let zoneRows = { vip: [], regular: [], economy: [] };
+                    for (let i = 1; i <= maxRow; i++) {
+                        const zone = getZone(i);
+                        let rowHtml = '<div style="display:flex;gap:4px;justify-content:center;margin-bottom:4px;">';
+                        rowHtml += `<div class="seat" style="background:transparent;cursor:default;font-weight:600;width:24px;font-size:11px;color:#999;border:none;">${String.fromCharCode(64 + i)}</div>`;
+                        for (let j = 1; j <= maxCol; j++) {
+                            const ticket = tickets.find(t => t.seatRow === i && t.seatCol === j);
+                            if (isBlockedSeat(i, j)) {
+                                rowHtml += `<div class="seat unavailable" title="${String.fromCharCode(64 + i)}排${j}座 - 不可选">${j}</div>`;
+                            } else if (ticket) {
+                                const cls = ticket.status === 1 ? 'available' : ticket.status === 2 ? 'locked' : 'sold';
+                                const st = ticket.status === 1 ? '可选' : ticket.status === 2 ? '已锁定' : '已售';
+                                rowHtml += `<div class="seat ${cls}" data-id="${ticket.id}" data-row="${i}" data-col="${j}" onclick="onSeatClick(this, ${ticket.id})" title="${String.fromCharCode(64 + i)}排${j}座 - ${st}">${j}</div>`;
+                            } else {
+                                rowHtml += '<div class="seat" style="visibility:hidden;"></div>';
+                            }
+                        }
+                        rowHtml += '</div>';
+                        zoneRows[zone].push(rowHtml);
+                    }
+
+                    zones.forEach(z => {
+                        document.getElementById('zone' + z.charAt(0).toUpperCase() + z.slice(1) + 'Rows').innerHTML = zoneRows[z].join('');
+                    });
+                    document.getElementById('zoneVip').style.display = zoneRows.vip.length ? '' : 'none';
+                    document.getElementById('zoneRegular').style.display = zoneRows.regular.length ? '' : 'none';
+                    document.getElementById('zoneEconomy').style.display = zoneRows.economy.length ? '' : 'none';
+                }
+            } else {
+                document.getElementById('seatMapZones').style.display = 'none';
+                document.getElementById('seatMapMessage').innerHTML = '<div class="empty-icon">💺</div><div class="empty-text">该场次暂未开放座位</div>';
+                document.getElementById('seatMapMessage').style.display = 'block';
+            }
+        } catch (e) {
+            document.getElementById('seatMapZones').style.display = 'none';
+            document.getElementById('seatMapMessage').innerHTML = `<div class="empty-icon">😵</div><div class="empty-text">加载座位失败</div><button class="retry-btn" onclick="selectSchedule(${scheduleId}, '${studioName}', ${price}, '${showTime}')">重新加载</button>`;
+            document.getElementById('seatMapMessage').style.display = 'block';
+        }
+        updateSidebar();
+        goToStep(3);
+    }
+
+    function onSeatClick(el, ticketId) {
+        if (el.classList.contains('sold')) { alert('该座位已被占用，请选择其他座位'); return; }
+        if (el.classList.contains('locked')) { alert('该座位已被占用，请选择其他座位'); return; }
+        if (el.classList.contains('unavailable')) { alert('该座位暂不可选'); return; }
+        if (el.classList.contains('selected')) {
+            api.ticket.unlock(ticketId).then(res => {
+                if (res && res.resCode === 10000) {
+                    el.classList.remove('selected');
+                    el.classList.add('available');
+                    selectedSeats = selectedSeats.filter(s => s.id !== ticketId);
+                    updateSidebar();
+                }
+            });
+            return;
+        }
+        if (selectedSeats.length >= MAX_SEATS) {
+            alert('最多只能选择' + MAX_SEATS + '个座位');
+            return;
+        }
+        popupTarget = { el, ticketId, row: el.dataset.row, col: el.dataset.col };
+        const zone = getZone(parseInt(el.dataset.row));
+        const zp = getZonePrice(zone, selectedSchedule ? selectedSchedule.price : 0);
+        const seatLabel = String.fromCharCode(64 + parseInt(el.dataset.row)) + el.dataset.col + '排';
+        document.getElementById('popupSeatTitle').textContent = seatLabel + '座 - 票价详情';
+        document.getElementById('popupZone').textContent = ZONE_CONFIG[zone].label;
+        document.getElementById('popupBasePrice').textContent = '￥' + (selectedSchedule ? selectedSchedule.price.toFixed(2) : '0.00');
+        const adjText = zp.multiplier !== 1.0 ? (zp.multiplier > 1 ? '+ ' : '') + ((zp.multiplier - 1) * 100).toFixed(0) + '%' : '无';
+        document.getElementById('popupZoneAdj').textContent = zp.multiplier !== 1.0 ? (zp.multiplier > 1 ? '+' : '') + ((zp.multiplier - 1) * 100).toFixed(0) + '%  (￥' + zp.adjusted.toFixed(2) + ')' : '无  (￥' + zp.adjusted.toFixed(2) + ')';
+        document.getElementById('popupFee').textContent = '￥' + zp.fee.toFixed(2);
+        document.getElementById('popupTotal').textContent = '￥' + zp.total.toFixed(2);
+        document.getElementById('popupSelectBtn').textContent = '选择此座';
+        document.getElementById('popupSelectBtn').className = 'btn-select';
+        document.getElementById('pricePopup').classList.add('show');
+    }
+
+    function closePricePopup() {
+        document.getElementById('pricePopup').classList.remove('show');
+        popupTarget = null;
+    }
+
+    async function confirmSelectSeat() {
+        if (!popupTarget) return;
+        const { el, ticketId, row, col } = popupTarget;
+        const res = await api.ticket.lock(ticketId);
+        if (res && res.resCode === 10000) {
+            el.classList.remove('available');
+            el.classList.add('selected');
+            selectedSeats.push({ id: ticketId, row, col });
+            closePricePopup();
+            updateSidebar();
+        } else {
+            alert('该座位已被其他用户锁定，请选择其他座位');
+            el.classList.add('locked');
+            el.classList.remove('available');
+            closePricePopup();
+        }
+    }
+
+    function updateSidebar() {
+        const count = selectedSeats.length;
+        const basePrice = selectedSchedule ? selectedSchedule.price : 0;
+        let total = 0;
+        let seatLabels = [];
+        selectedSeats.forEach(s => {
+            const zone = getZone(parseInt(s.row));
+            const zp = getZonePrice(zone, basePrice);
+            total += zp.total;
+            seatLabels.push(String.fromCharCode(64 + parseInt(s.row)) + s.col);
+        });
+        const totalStr = total.toFixed(2);
+
+        document.getElementById('sideSeats').textContent = count > 0 ? seatLabels.join(', ') : '未选择';
+        document.getElementById('sideCount').textContent = count + ' 座';
+        document.getElementById('sideTotal').textContent = '￥' + totalStr;
+
+        document.getElementById('s3Selected').textContent = count > 0 ? '已选：' + seatLabels.join('、') : '暂未选择座位';
+        document.getElementById('s3Total').textContent = '￥' + totalStr;
+        document.getElementById('s3MaxHint').textContent = count >= MAX_SEATS ? '已达上限' + MAX_SEATS + '个' : '还可选' + (MAX_SEATS - count) + '个座位';
+    }
+
+    function goToStep(step) {
+        if (step === 4 && selectedSeats.length === 0) {
+            alert('请先选择座位');
+            return;
+        }
+        if (step === 4) {
+            document.getElementById('sumPlayName').textContent = selectedPlay.name;
+            document.getElementById('sumStudio').textContent = selectedSchedule.studioName;
+            document.getElementById('sumTime').textContent = selectedSchedule.showTime;
+            const count = selectedSeats.length;
+            const basePrice = selectedSchedule.price;
+            let total = 0;
+            document.getElementById('sumSeats').innerHTML = selectedSeats.map(s => {
+                const zone = getZone(parseInt(s.row));
+                const zp = getZonePrice(zone, basePrice);
+                total += zp.total;
+                return `<div class="summary-row"><span class="label">${String.fromCharCode(64 + parseInt(s.row))}排${s.col}座 (${ZONE_CONFIG[zone].label})</span><span class="value">￥${zp.total.toFixed(2)}</span></div>`;
+            }).join('');
+            document.getElementById('sumCount').textContent = count + ' 座';
+            document.getElementById('sumTotal').textContent = '￥' + total.toFixed(2);
+        }
+        currentStep = step;
+        document.querySelectorAll('.booking-step').forEach((el, i) => {
+            el.classList.toggle('active', i + 1 === step);
+        });
+        document.querySelectorAll('.step-dot').forEach((el, i) => {
+            el.classList.remove('active', 'done');
+            if (i + 1 === step) el.classList.add('active');
+            else if (i + 1 < step) el.classList.add('done');
+        });
+        const sidebar = document.getElementById('orderSidebar');
+        sidebar.classList.toggle('collapsed', step < 2);
+    }
+
+    async function submitOrder() {
+        const btn = document.getElementById('submitBtn');
+        btn.disabled = true;
+        btn.textContent = '提交中...';
+        try {
+            const res = await api.ticket.buy(selectedSeats.map(s => s.id), customer.id, 1);
+            if (res && res.resCode === 10000) {
+                document.getElementById('successMsg').textContent = '订单已提交，座位已为您锁定。请凭订单号到剧院取票。';
+                document.getElementById('successOverlay').classList.add('show');
+                document.getElementById('submitBtn').textContent = '✅ 已购票';
+            } else {
+                alert(res ? res.resMsg : '购票失败');
+                btn.disabled = false;
+                btn.textContent = '确认并支付';
+            }
+        } catch (e) {
+            alert('网络异常，购票失败');
+            btn.disabled = false;
+            btn.textContent = '确认并支付';
+        }
+    }
+
+    async function closeSuccess() {
+        await unlockSelectedSeats();
+        document.getElementById('successOverlay').classList.remove('show');
+        selectedPlay = null;
+        selectedSchedule = null;
+        selectedSeats = [];
+        maxRow = 0; maxCol = 0;
+        document.getElementById('s3PlayName').textContent = '--';
+        document.getElementById('s3Studio').textContent = '--';
+        document.getElementById('s3Time').textContent = '--';
+        document.getElementById('s3Selected').textContent = '暂未选择座位';
+        document.getElementById('s3Total').textContent = '￥0.00';
+        goToStep(1);
+        loadPlays();
+    }
+
+    async function unlockSelectedSeats() {
+        for (const s of selectedSeats) {
+            try { await api.ticket.unlock(s.id); } catch (e) {}
+        }
+    }
+
+    window.addEventListener('beforeunload', function() {
+        if (selectedSeats.length > 0) {
+            const ids = selectedSeats.map(s => s.id).join(',');
+            navigator.sendBeacon && navigator.sendBeacon(
+                API_BASE + '/TicketServlet',
+                'action=batchUnlock&ticketIds=' + encodeURIComponent(ids)
+            );
+        }
+    });
+
+    let _typeOpen = false;
+    function toggleTypeDropdown() {
+        _typeOpen = !_typeOpen;
+        const menu = document.getElementById('type-menu');
+        if (_typeOpen) {
+            const rect = document.getElementById('type-btn').getBoundingClientRect();
+            menu.style.position = 'fixed';
+            menu.style.top = (rect.bottom + 4) + 'px';
+            menu.style.left = rect.left + 'px';
+            menu.style.display = 'block';
+            document.body.appendChild(menu);
+        } else {
+            menu.style.display = 'none';
+        }
+    }
+    function selectTypeFromMenu(el) {
+        document.querySelectorAll('#type-menu .dropdown-item').forEach(i => i.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('typeSelect').value = el.getAttribute('data-value');
+        document.getElementById('type-btn').childNodes[0].textContent = el.textContent;
+        _typeOpen = false;
+        document.getElementById('type-menu').style.display = 'none';
+        loadPlays();
+    }
+    document.addEventListener('click', function(e) {
+        if (_typeOpen && !e.target.closest('#type-menu') && e.target.id !== 'type-btn' && !e.target.closest('.dropdown-wrap')) {
+            document.getElementById('type-menu').style.display = 'none';
+            _typeOpen = false;
+        }
+    });
+    async function loadTypes() {
+        const res = await api.play.list();
+        const types = [...new Set((res.data || []).map(p => p.type).filter(Boolean))];
+        const menu = document.getElementById('type-menu');
+        menu.innerHTML = '<div class="dropdown-item" data-value="" onclick="selectTypeFromMenu(this)">全部分类</div>' +
+            types.sort().map(t => `<div class="dropdown-item" data-value="${t}" onclick="selectTypeFromMenu(this)">${t}</div>`).join('');
+    }
+
+    initStudioDropdown();
+    loadTypes();
+    loadPlays();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const playIdParam = urlParams.get('playId');
+    if (playIdParam) {
+        selectPlay(playIdParam);
+    }
+</script>
+</body>
+</html>
