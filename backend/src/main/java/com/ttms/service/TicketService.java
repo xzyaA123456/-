@@ -16,6 +16,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
@@ -62,27 +64,40 @@ public class TicketService extends ServiceImpl<TicketMapper, Ticket> {
         return ticket;
     }
 
+    private final Map<Long, Long> lastLockOp = new ConcurrentHashMap<>();
+    private static final long LOCK_COOLDOWN_MS = 1000;
+
     public boolean lock(Long ticketId) {
-        Ticket ticket = baseMapper.selectById(ticketId);
-        if (ticket == null || ticket.getStatus() != 1) return false;
-        if (ticket.getLockTime() != null && ticket.getLockTime().plusMinutes(5).isAfter(LocalDateTime.now())) {
+        long now = System.currentTimeMillis();
+        Long lastOp = lastLockOp.get(ticketId);
+        if (lastOp != null && now - lastOp < LOCK_COOLDOWN_MS) {
             return false;
         }
+        Ticket ticket = baseMapper.selectById(ticketId);
+        if (ticket == null || ticket.getStatus() != 1) return false;
         Ticket update = new Ticket();
         update.setStatus(2);
         update.setLockTime(LocalDateTime.now());
         int rows = baseMapper.update(update, new UpdateWrapper<Ticket>()
                 .eq("id", ticketId)
                 .eq("status", 1));
+        if (rows > 0) lastLockOp.put(ticketId, now);
         return rows > 0;
     }
 
     public boolean unlock(Long ticketId) {
+        long now = System.currentTimeMillis();
+        Long lastOp = lastLockOp.get(ticketId);
+        if (lastOp != null && now - lastOp < LOCK_COOLDOWN_MS) {
+            return false;
+        }
         Ticket update = new Ticket();
         update.setStatus(1);
+        update.setLockTime(null);
         int rows = baseMapper.update(update, new UpdateWrapper<Ticket>()
                 .eq("id", ticketId)
                 .eq("status", 2));
+        if (rows > 0) lastLockOp.put(ticketId, now);
         return rows > 0;
     }
 
@@ -92,8 +107,15 @@ public class TicketService extends ServiceImpl<TicketMapper, Ticket> {
             update.setStatus(3);
             int rows = baseMapper.update(update, new UpdateWrapper<Ticket>()
                     .eq("id", ticketId)
-                    .in("status", 1, 2));
+                    .eq("status", 2));
             if (rows == 0) return false;
+        }
+        return true;
+    }
+
+    public boolean batchUnlock(List<Long> ticketIds) {
+        for (Long id : ticketIds) {
+            unlock(id);
         }
         return true;
     }
@@ -162,6 +184,7 @@ public class TicketService extends ServiceImpl<TicketMapper, Ticket> {
         baseMapper.update(null, new UpdateWrapper<Ticket>()
                 .eq("status", 2)
                 .lt("lock_time", LocalDateTime.now().minusMinutes(5))
-                .set("status", 1));
+                .set("status", 1)
+                .set("lock_time", null));
     }
 }

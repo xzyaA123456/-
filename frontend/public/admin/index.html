@@ -392,7 +392,7 @@
 <div class="flex justify-between items-center">
 <h3 class="text-xl font-bold text-white">剧目管理</h3>
 <div class="flex gap-3">
-<button class="flex items-center gap-2 px-6 py-2 bg-cyan-500 text-white rounded-xl text-sm font-medium shadow-lg shadow-cyan-500/20" onclick="openModal('play-modal')">
+<button class="flex items-center gap-2 px-6 py-2 bg-cyan-500 text-white rounded-xl text-sm font-medium shadow-lg shadow-cyan-500/20" onclick="addPlay()">
 <iconify-icon icon="solar:add-circle-bold"></iconify-icon> 新增剧目
 </button>
 <button class="flex items-center gap-2 px-5 py-2 bg-emerald-500/80 text-white rounded-xl text-sm font-medium hover:bg-emerald-500 transition-colors" onclick="openModal('play-batch-modal')">
@@ -733,7 +733,15 @@
 <div><label class="block text-sm font-medium text-slate-400 mb-1">语言</label><select class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-language"><option>中文</option><option>英文</option><option>中英双语</option><option>其他</option></select></div>
 </div>
 <div><label class="block text-sm font-medium text-slate-400 mb-1">简介</label><textarea class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-intro" rows="3"></textarea></div>
-<div><label class="block text-sm font-medium text-slate-400 mb-1">海报图片链接</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-poster" placeholder="https://example.com/poster.jpg"/></div>
+<div><label class="block text-sm font-medium text-slate-400 mb-1">海报图片</label>
+  <div class="flex items-center gap-3 mb-2">
+    <img id="posterPreview" src="" style="display:none;width:60px;height:80px;object-fit:cover;border-radius:8px;border:1px solid #334155;">
+    <div id="posterPlaceholder" style="width:60px;height:80px;border-radius:8px;border:1px dashed #334155;display:flex;align-items:center;justify-content:center;color:#475569;font-size:11px;">预览</div>
+    <label class="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500/20 transition-colors cursor-pointer">上传图片<input type="file" id="play-poster-file" accept="image/*" style="display:none" onchange="uploadPoster(this)"></label>
+    <span id="posterUploadStatus" class="text-xs text-slate-500"></span>
+  </div>
+  <input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-poster" placeholder="https://example.com/poster.jpg" oninput="updatePosterPreview(this.value)"/>
+</div>
 <div class="grid grid-cols-3 gap-4">
 <div><label class="block text-sm font-medium text-slate-400 mb-1">时长(分钟)</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-duration" type="number"/></div>
 <div><label class="block text-sm font-medium text-slate-400 mb-1">票价(元)</label><input class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white outline-none focus:border-cyan-500" id="play-price" step="0.01" type="number"/></div>
@@ -1283,6 +1291,61 @@ function renderPlayCards() {
         </div>`;
     }).join('');
 }
+function clearPlayForm() {
+    document.getElementById('play-edit-id').value = '';
+    document.getElementById('play-name').value = '';
+    document.getElementById('play-type').value = '话剧';
+    document.getElementById('play-language').value = '中文';
+    document.getElementById('play-intro').value = '';
+    document.getElementById('play-poster').value = '';
+    document.getElementById('play-duration').value = '';
+    document.getElementById('play-price').value = '';
+    document.getElementById('play-status').value = '1';
+    updatePlayStatusUI(1);
+    updatePosterPreview('');
+    document.getElementById('play-modal-title').innerText = '新增剧目';
+    document.getElementById('posterUploadStatus').textContent = '';
+}
+function addPlay() {
+    clearPlayForm();
+    openModal('play-modal');
+}
+function updatePosterPreview(url) {
+    const img = document.getElementById('posterPreview');
+    const placeholder = document.getElementById('posterPlaceholder');
+    if (url) {
+        img.src = url;
+        img.style.display = 'block';
+        placeholder.style.display = 'none';
+    } else {
+        img.style.display = 'none';
+        placeholder.style.display = 'flex';
+    }
+}
+async function uploadPoster(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const status = document.getElementById('posterUploadStatus');
+    status.textContent = '上传中...';
+    try {
+        const formData = new FormData();
+        formData.append('file', file);
+        const res = await fetch('http://localhost:8080/api/UploadServlet', { method: 'POST', body: formData });
+        const json = await res.json();
+        if (json.resCode === 10000) {
+            document.getElementById('play-poster').value = json.data;
+            updatePosterPreview(json.data);
+            status.textContent = '上传成功';
+            status.style.color = '#34d399';
+        } else {
+            status.textContent = json.resMsg || '上传失败';
+            status.style.color = '#f87171';
+        }
+    } catch (e) {
+        status.textContent = '上传失败: ' + e.message;
+        status.style.color = '#f87171';
+    }
+}
 async function savePlay() {
     const btn = document.getElementById('play-save-btn');
     if (btn.disabled) return;
@@ -1326,6 +1389,7 @@ async function editPlay(id) {
     document.getElementById('play-language').value = p.language || '中文';
     document.getElementById('play-intro').value = p.introduction || '';
     document.getElementById('play-poster').value = p.poster || '';
+    updatePosterPreview(p.poster || '');
     document.getElementById('play-duration').value = p.duration;
     document.getElementById('play-price').value = p.price;
     document.getElementById('play-status').value = p.status;
@@ -1358,7 +1422,7 @@ async function togglePlayStatus(id) {
     const p = res.data;
     if (!p) return;
     const newStatus = p.status === 1 ? 0 : 1;
-    await api.play.update({ id, status: newStatus, name: p.name, type: p.type, language: p.language, duration: p.duration, price: p.price, introduction: p.introduction });
+    await api.play.update({ id, status: newStatus, name: p.name, type: p.type, language: p.language, duration: p.duration, price: p.price, introduction: p.introduction, poster: p.poster });
     loadPlays();
 }
 async function deletePlay(id) {

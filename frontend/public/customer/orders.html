@@ -83,6 +83,10 @@
 
     <div class="stats-grid" id="ordersStats">
         <div class="stat-card">
+            <div class="stat-value" id="statPending">0</div>
+            <div class="stat-label">待支付</div>
+        </div>
+        <div class="stat-card">
             <div class="stat-value" id="statActive">0</div>
             <div class="stat-label">进行中</div>
         </div>
@@ -197,14 +201,15 @@
                     </div>
                     <div class="order-details">
                         <div class="detail-item">🎫 票数 <span class="val">${s.ticketCount || '--'} 张</span></div>
-                        <div class="detail-item">📅 下单 <span class="val">${formatDate(s.payTime || s.createTime)}</span></div>
+                        <div class="detail-item">📅 下单 <span class="val">${formatDate(s.createTime)}</span></div>
                         <div class="detail-item">🆔 订单号 <span class="val">${s.id}</span></div>
                     </div>
                     <div class="ticket-ids hidden"></div>
                     <div class="order-footer">
                         <span class="order-total">￥${(s.totalMoney || 0).toFixed(2)}</span>
                         <div style="display:flex;gap:8px;align-items:center;">
-                            ${!s.overdue ? '<button class="btn-view-tickets" onclick="loadTicketIds(this.closest(\'.order-card\'), ' + s.id + ')">查看票ID</button>' : ''}
+                            ${s.status === 3 ? '<button class="btn-select" style="padding:6px 14px;font-size:12px;border-radius:6px;border:none;cursor:pointer;background:rgba(34,211,238,0.15);color:#22d3ee;" onclick="payOrder(\'' + s.id + '\')">立即支付</button><button class="btn-cancel" style="padding:6px 14px;font-size:12px;border-radius:6px;border:none;cursor:pointer;background:rgba(239,68,68,0.15);color:#ef4444;" onclick="cancelOrder(\'' + s.id + '\')">取消</button>' : ''}
+                            ${!s.overdue && s.status !== 3 ? '<button class="btn-view-tickets" onclick="loadTicketIds(this.closest(\'.order-card\'), ' + s.id + ')">查看票ID</button>' : ''}
                         </div>
                     </div>
                 </div>
@@ -215,18 +220,35 @@
         openOrderModal(title);
     }
 
+    async function payOrder(saleId) {
+        if (!confirm('确认支付订单 #' + saleId + '?')) return;
+        const res = await api.sale.pay(saleId);
+        alert(res.resMsg);
+        if (res.resCode === 10000) loadOrders(true);
+    }
+
+    async function cancelOrder(saleId) {
+        if (!confirm('确认取消订单 #' + saleId + '? 座位将被释放。')) return;
+        const res = await api.sale.cancelOrder(saleId);
+        alert(res.resMsg);
+        if (res.resCode === 10000) loadOrders(true);
+    }
+
     async function loadOrders(keepModal) {
         const res = await api.sale.listByCustomer(customer.id);
         if (res.data && res.data.length > 0) {
             allOrders = res.data;
             const total = allOrders.length;
+            const pending = allOrders.filter(s => s.status === 3).length;
             const active = allOrders.filter(s => s.status === 1).length;
             const spent = allOrders.reduce((sum, s) => sum + (s.status === 1 ? (s.totalMoney || 0) : 0), 0);
+            document.getElementById('statPending').textContent = pending;
             document.getElementById('statTotal').textContent = total;
             document.getElementById('statActive').textContent = active;
             document.getElementById('statSpent').textContent = '￥' + spent.toFixed(2);
             if (!keepModal) document.getElementById('orderList').innerHTML = '';
         } else {
+            document.getElementById('statPending').textContent = '0';
             document.getElementById('statTotal').textContent = '0';
             document.getElementById('statActive').textContent = '0';
             document.getElementById('statSpent').textContent = '￥0.00';
@@ -250,7 +272,9 @@
         const card = e.target.closest('.stat-card');
         if (!card) return;
         const label = card.querySelector('.stat-label').textContent;
-        if (label === '进行中') {
+        if (label === '待支付') {
+            renderOrders(allOrders.filter(s => s.status === 3), '待支付订单', '当前没有待支付的订单');
+        } else if (label === '进行中') {
             renderOrders(allOrders.filter(s => s.status === 1), '进行中订单', '当前没有进行中的订单');
         } else if (label === '全部订单') {
             renderOrders(allOrders, '全部订单');

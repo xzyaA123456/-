@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/SaleServlet")
@@ -48,6 +49,25 @@ public class SaleController {
                     return Result.success(saleService.getById(saleId));
                 }
                 return Result.error("订单ID不能为空");
+            case "create":
+                if (ticketIds != null && customerId != null) {
+                    List<Long> ids = Arrays.stream(ticketIds.split(","))
+                            .map(Long::parseLong)
+                            .collect(Collectors.toList());
+                    Sale sale = saleService.createSale(ids, customerId, employeeId, type != null ? type : 1);
+                    return Result.success(sale);
+                }
+                return Result.error("参数错误");
+            case "pay":
+                if (saleId != null && saleService.pay(saleId)) {
+                    return Result.success("支付成功");
+                }
+                return Result.error("支付失败");
+            case "cancelOrder":
+                if (saleId != null && saleService.cancelOrder(saleId)) {
+                    return Result.success("订单已取消");
+                }
+                return Result.error("取消失败");
             case "refund":
                 if (saleService.refund(saleId)) {
                     return Result.success("退款成功");

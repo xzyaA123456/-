@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/PlayServlet")
@@ -20,6 +21,7 @@ public class PlayController {
     public Result<?> action(@RequestParam String action,
                             @RequestParam(required = false) String name,
                             @RequestParam(required = false) String type,
+                            @RequestParam(required = false) String period,
                             @RequestParam(required = false) Long id,
                             @RequestParam(required = false) String language,
                             @RequestParam(required = false) Integer duration,
@@ -31,6 +33,9 @@ public class PlayController {
             case "list":
                 List<Play> plays = playService.list(name, type);
                 return Result.success(plays);
+            case "ranking":
+                List<Map<String, Object>> ranking = playService.ranking(period);
+                return Result.success(ranking);
             case "get":
                 if (id != null) {
                     return Result.success(playService.getById(id));

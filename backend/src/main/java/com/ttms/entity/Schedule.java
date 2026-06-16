@@ -27,4 +27,6 @@ public class Schedule {
     private String studioName;
     @TableField(exist = false)
     private String playType;
+    @TableField(exist = false)
+    private String poster;
 }

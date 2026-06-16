@@ -65,13 +65,6 @@
         window.location.href = 'login.html';
     });
 
-    const PLAY_POSTER_MAP = {
-        'Dream of Red Chamber': 'https://img0.baidu.com/it/u=1148270453,1582697787&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=750',
-        'Swan Lake': 'https://img2.baidu.com/it/u=2937532225,2401953038&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=750',
-        'Carmen': 'https://img0.baidu.com/it/u=3948162004,2829574497&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=750',
-        'Butterfly Lovers': 'https://img2.baidu.com/it/u=2267368474,4139976467&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=750'
-    };
-
     async function init() {
         const [playRes, studioRes] = await Promise.all([api.play.list(), api.studio.list()]);
         if (playRes.data) {
@@ -97,7 +90,7 @@
                 return;
             }
             grid.innerHTML = validSchedules.map(s => {
-                const posterUrl = PLAY_POSTER_MAP[s.playName] || '';
+                const posterUrl = s.poster || '';
                 const posterHtml = posterUrl ? `<img src="${posterUrl}" alt="${s.playName}" onerror="this.parentElement.innerHTML='🎭'">` : '🎭';
                 return `
                     <div class="schedule-card">

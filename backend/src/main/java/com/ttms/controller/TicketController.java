@@ -50,15 +50,6 @@ public class TicketController {
                     return Result.success("解锁成功");
                 }
                 return Result.error("解锁失败");
-            case "batchUnlock":
-                if (ticketIds != null) {
-                    List<Long> unlockIds = Arrays.stream(ticketIds.split(","))
-                            .map(Long::parseLong)
-                            .collect(Collectors.toList());
-                    for (Long id : unlockIds) ticketService.unlock(id);
-                    return Result.success("批量解锁成功");
-                }
-                return Result.error("参数错误");
             case "buy":
                 if (ticketIds != null && customerId != null) {
                     List<Long> ids = Arrays.stream(ticketIds.split(","))
@@ -66,6 +57,15 @@ public class TicketController {
                             .collect(Collectors.toList());
                     saleService.createSale(ids, customerId, employeeId, type != null ? type : 1);
                     return Result.success("购票成功");
+                }
+                return Result.error("参数错误");
+            case "batchUnlock":
+                if (ticketIds != null) {
+                    List<Long> unlockIds = Arrays.stream(ticketIds.split(","))
+                            .map(Long::parseLong)
+                            .collect(Collectors.toList());
+                    ticketService.batchUnlock(unlockIds);
+                    return Result.success("批量解锁成功");
                 }
                 return Result.error("参数错误");
             case "verify":

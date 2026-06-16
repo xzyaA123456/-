@@ -46,6 +46,7 @@ const api = {
     play: {
         list: (name, type) => api.request(API_BASE + '/PlayServlet', { action: 'list', name, type }),
         get: (id) => api.request(API_BASE + '/PlayServlet', { action: 'get', id }),
+        ranking: (period) => api.request(API_BASE + '/PlayServlet', { action: 'ranking', period }),
         add: (data) => api.request(API_BASE + '/PlayServlet', { action: 'add', ...data }),
         update: (data) => api.request(API_BASE + '/PlayServlet', { action: 'update', ...data }),
         delete: (id) => api.request(API_BASE + '/PlayServlet', { action: 'delete', id })
@@ -64,6 +65,7 @@ const api = {
         listBySchedule: (scheduleId) => api.request(API_BASE + '/TicketServlet', { action: 'listBySchedule', scheduleId }),
         lock: (ticketId) => api.request(API_BASE + '/TicketServlet', { action: 'lock', ticketId }),
         unlock: (ticketId) => api.request(API_BASE + '/TicketServlet', { action: 'unlock', ticketId }),
+        batchUnlock: (ticketIds) => api.request(API_BASE + '/TicketServlet', { action: 'batchUnlock', ticketIds: ticketIds.join(',') }),
         buy: (ticketIds, customerId, type, employeeId) => api.request(API_BASE + '/TicketServlet', { action: 'buy', ticketIds: ticketIds.join(','), customerId, type, employeeId }),
         verify: (ticketId) => api.request(API_BASE + '/TicketServlet', { action: 'verify', ticketId }),
         generate: (scheduleId) => api.request(API_BASE + '/TicketServlet', { action: 'generate', scheduleId }),
@@ -99,6 +101,9 @@ const api = {
         listByCustomer: (customerId) => api.request(API_BASE + '/SaleServlet', { action: 'listByCustomer', customerId }),
         get: (saleId) => api.request(API_BASE + '/SaleServlet', { action: 'get', saleId }),
         listItems: (saleId) => api.request(API_BASE + '/SaleServlet', { action: 'listItemsBySale', saleId }),
+        create: (ticketIds, customerId, type) => api.request(API_BASE + '/SaleServlet', { action: 'create', ticketIds: ticketIds.join(','), customerId, type }),
+        pay: (saleId) => api.request(API_BASE + '/SaleServlet', { action: 'pay', saleId }),
+        cancelOrder: (saleId) => api.request(API_BASE + '/SaleServlet', { action: 'cancelOrder', saleId }),
         refund: (saleId) => api.request(API_BASE + '/SaleServlet', { action: 'refund', saleId }),
         refundTicket: (saleId, ticketId) => api.request(API_BASE + '/SaleServlet', { action: 'refundTicket', saleId, ticketIds: ticketId }),
         dailySales: (date) => api.request(API_BASE + '/SaleServlet', { action: 'dailySales', date })
@@ -140,7 +145,7 @@ function getStatusText(status, type = 'normal') {
         return map[status] || '未知';
     }
     if (type === 'sale') {
-        const map = { 0: '已退款', 1: '已完成', 2: '已取消' };
+        const map = { 0: '已退款', 1: '已完成', 2: '已取消', 3: '待支付' };
         return map[status] || '未知';
     }
     return status;

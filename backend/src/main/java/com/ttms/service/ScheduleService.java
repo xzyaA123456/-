@@ -48,6 +48,7 @@ public class ScheduleService extends ServiceImpl<ScheduleMapper, Schedule> {
                 if (play != null) {
                     result.setPlayName(play.getName());
                     result.setPlayType(play.getType());
+                    result.setPoster(play.getPoster());
                 }
             }
             if (schedule.getStudioId() != null) {

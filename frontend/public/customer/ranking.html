@@ -216,50 +216,28 @@
         const listEl = document.getElementById('rankingList');
         listEl.innerHTML = '<div class="ranking-empty">加载中...</div>';
 
-        const playRes = await api.play.list('', '');
-        if (!playRes.data || playRes.data.length === 0) {
-            listEl.innerHTML = '<div class="ranking-empty">暂无数据</div>';
-            return;
-        }
-        const playSales = {};
-        for (const play of playRes.data) {
-            if (play.status !== 1) continue;
-            const sRes = await api.schedule.list(play.id, '');
-            if (sRes.data) {
-                let totalSales = 0;
-                let totalRevenue = 0;
-                for (const s of sRes.data) {
-                    const tRes = await api.ticket.listBySchedule(s.id);
-                    if (tRes.data) {
-                        const sold = tRes.data.filter(t => t.status === 3);
-                        totalSales += sold.length;
-                        totalRevenue += sold.length * (s.price || 0);
-                    }
-                }
-                playSales[play.id] = { play, sales: totalSales, revenue: totalRevenue };
-            }
-        }
-        const sorted = Object.values(playSales).sort((a, b) => b.sales - a.sales);
-        if (sorted.length === 0) {
+        const res = await api.play.ranking(currentPeriod);
+        const data = res.data || [];
+        if (data.length === 0) {
             listEl.innerHTML = '<div class="ranking-empty">暂无销售数据</div>';
             return;
         }
-        listEl.innerHTML = sorted.map((item, index) => `
-            <div class="ranking-item" onclick="window.location.href='booking.html?playId=${item.play.id}'" style="cursor:pointer;">
+        listEl.innerHTML = data.map((item, index) => `
+            <div class="ranking-item" onclick="window.location.href='booking.html?playId=${item.playId}'" style="cursor:pointer;">
                 <div class="ranking-number">${index + 1}</div>
                 <div class="ranking-info">
-                    <h4 style="color:#60a5fa;transition:color 0.2s;" onmouseover="this.style.color='#22d3ee'" onmouseout="this.style.color='#60a5fa'">${item.play.name}</h4>
+                    <h4 style="color:#60a5fa;transition:color 0.2s;" onmouseover="this.style.color='#22d3ee'" onmouseout="this.style.color='#60a5fa'">${item.playName}</h4>
                     <div class="ranking-meta">
-                        <span>${typeIcon(item.play.type)} ${item.play.type || '--'}</span>
-                        <span>⏱ ${item.play.duration || '--'}分钟</span>
-                        <span>💰 ￥${item.play.price}</span>
+                        <span>${typeIcon(item.playType)} ${item.playType || '--'}</span>
+                        <span>⏱ ${item.playDuration || '--'}分钟</span>
+                        <span>💰 ￥${item.playPrice}</span>
                     </div>
                 </div>
                 <div class="ranking-stats">
-                    <div class="sales-count">${item.sales}</div>
+                    <div class="sales-count">${item.salesCount}</div>
                     <div class="sales-label">已售出</div>
-                    <div class="revenue">￥${item.revenue.toFixed(2)}</div>
-                    <button class="review-btn" onclick="event.stopPropagation();openReviewModal(${item.play.id}, '${item.play.name.replace(/'/g, "\\'")}')">评论</button>
+                    <div class="revenue">￥${parseFloat(item.revenue || 0).toFixed(2)}</div>
+                    <button class="review-btn" onclick="event.stopPropagation();openReviewModal(${item.playId}, '${String(item.playName).replace(/'/g, "\\'")}')">评论</button>
                 </div>
             </div>
         `).join('');

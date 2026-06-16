@@ -144,8 +144,7 @@ public class SaleService extends ServiceImpl<SaleMapper, Sale> {
         sale.setTotalMoney(totalMoney);
         sale.setTicketCount(ticketIds.size());
         sale.setType(type);
-        sale.setStatus(1);
-        sale.setPayTime(LocalDateTime.now());
+        sale.setStatus(3);
         
         save(sale);
         
@@ -157,11 +156,44 @@ public class SaleService extends ServiceImpl<SaleMapper, Sale> {
             saleItemMapper.insert(item);
         }
         
+        return sale;
+    }
+
+    @Transactional
+    public boolean pay(Long saleId) {
+        Sale sale = getById(saleId);
+        if (sale == null || sale.getStatus() != 3) return false;
+        
+        QueryWrapper<SaleItem> wrapper = new QueryWrapper<>();
+        wrapper.eq("sale_id", saleId);
+        List<SaleItem> items = saleItemMapper.selectList(wrapper);
+        List<Long> ticketIds = items.stream().map(SaleItem::getTicketId).collect(Collectors.toList());
+        
         if (!ticketService.buy(ticketIds)) {
-            throw new RuntimeException("购票失败，部分座位已被购买或锁定");
+            throw new RuntimeException("支付失败，部分座位已被他人购买");
         }
         
-        return sale;
+        sale.setStatus(1);
+        sale.setPayTime(LocalDateTime.now());
+        updateById(sale);
+        return true;
+    }
+
+    @Transactional
+    public boolean cancelOrder(Long saleId) {
+        Sale sale = getById(saleId);
+        if (sale == null || sale.getStatus() != 3) return false;
+        
+        QueryWrapper<SaleItem> wrapper = new QueryWrapper<>();
+        wrapper.eq("sale_id", saleId);
+        List<SaleItem> items = saleItemMapper.selectList(wrapper);
+        List<Long> ticketIds = items.stream().map(SaleItem::getTicketId).collect(Collectors.toList());
+        
+        ticketService.batchUnlock(ticketIds);
+        
+        sale.setStatus(2);
+        updateById(sale);
+        return true;
     }
 
     @Transactional
@@ -182,6 +214,7 @@ public class SaleService extends ServiceImpl<SaleMapper, Sale> {
             Ticket ticket = ticketService.getById(item.getTicketId());
             if (ticket != null) {
                 ticket.setStatus(1);
+                ticket.setLockTime(null);
                 ticketService.updateById(ticket);
             }
         }

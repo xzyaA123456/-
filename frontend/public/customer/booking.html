@@ -317,19 +317,19 @@
         .zone-label .zp { color: #fca5a5; font-weight: 600; font-size: 13px; }
 
         /* === Schedule Group (date view) === */
-        .sched-group { margin-bottom: 28px; }
+        .sched-group { width:1600px; margin-bottom: 28px; }
         .sched-group .sg-header { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
         .sched-group .sg-header .sg-poster { width:44px; height:60px; border-radius:8px; background:linear-gradient(135deg,#1e293b,#334155); overflow:hidden; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:22px; }
         .sched-group .sg-header .sg-poster img { width:100%; height:100%; object-fit:cover; }
         .sched-group .sg-header .sg-info h3 { font-size:16px; color:#f1f5f9; margin-bottom:2px; }
         .sched-group .sg-header .sg-info .sg-meta { font-size:12px; color:#64748b; }
         .sched-group .sg-header .sg-info .sg-price { font-size:14px; color:#fca5a5; font-weight:600; margin-top:3px; }
-        .sched-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
-        .sched-slot { background:rgba(15,23,42,0.6); border:1px solid rgba(51,65,85,0.4); border-radius:10px; padding:12px; cursor:pointer; transition:all 0.2s; text-align:center; }
+        .sched-grid { display:flex; flex-direction:column; gap:8px; }
+        .sched-slot { background:rgba(15,23,42,0.6); border:1px solid rgba(51,65,85,0.4); border-radius:10px; padding:20px 24px; cursor:pointer; transition:all 0.2s; text-align:left; width:1600px; }
         .sched-slot:hover { border-color:rgba(34,211,238,0.4); transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,0,0,0.2); }
-        .sched-slot .ss-time { font-size:17px; font-weight:700; color:#e2e8f0; }
-        .sched-slot .ss-studio { font-size:11px; color:#64748b; margin-top:3px; }
-        .sched-slot .ss-price { font-size:14px; font-weight:600; color:#fca5a5; margin-top:5px; }
+        .sched-slot .ss-time { font-size:22px; font-weight:700; color:#e2e8f0; }
+        .sched-slot .ss-studio { font-size:15px; color:#64748b; margin-top:6px; }
+        .sched-slot .ss-price { font-size:18px; font-weight:600; color:#fca5a5; margin-top:8px; }
 
         /* === Success Overlay === */
         .success-overlay {
@@ -566,7 +566,7 @@
                 </div>
                 <div class="summary-card">
                     <div class="summary-total" id="sumTotal">￥0.00</div>
-                    <button class="summary-submit" id="submitBtn" onclick="submitOrder()">确认并支付</button>
+                    <button class="summary-submit" id="submitBtn" onclick="submitOrder()">提交订单</button>
                 </div>
             </div>
         </div>
@@ -599,6 +599,22 @@
                     <div class="summary-total" id="sideTotal" style="font-size:20px;">￥0.00</div>
                 </div>
             </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="pendingOverlay" onclick="if(event.target===this)return">
+    <div class="modal-box" style="max-width:420px;text-align:center;">
+        <div style="font-size:48px;margin-bottom:12px;">⏳</div>
+        <h4 style="font-size:20px;margin-bottom:8px;">订单已创建</h4>
+        <p style="color:#94a3b8;font-size:14px;margin-bottom:16px;">请尽快完成支付，超时座位将自动释放</p>
+        <div style="background:rgba(15,23,42,0.6);border-radius:10px;padding:16px;margin-bottom:16px;">
+            <div class="summary-row"><span class="label">订单号</span><span class="value" id="pendingOrderNo" style="color:#22d3ee;">--</span></div>
+            <div class="summary-row" style="margin-top:8px;"><span class="label">合计金额</span><span class="value" id="pendingTotal" style="font-size:18px;font-weight:700;color:#fca5a5;">￥0.00</span></div>
+        </div>
+        <div style="display:flex;gap:10px;">
+            <button class="btn-cancel" onclick="cancelPendingOrder()" style="flex:1;">取消订单</button>
+            <button class="btn-select" id="payBtn" onclick="payOrder()" style="flex:2;">立即支付</button>
         </div>
     </div>
 </div>
@@ -658,13 +674,6 @@
     }
 
     let popupTarget = null;
-
-    const PLAY_POSTER_MAP = {
-        'Dream of Red Chamber': 'https://tse2-mm.cn.bing.net/th/id/OIP-C.G3XGrcFYcAHZtJ3OrCl2zAHaKX?o=7rm=3&rs=1&pid=ImgDetMain&o=7&rm=3',
-        'Swan Lake': 'https://ts3.tc.mm.bing.net/th/id/OIP-C.TNOu7rhHCOZKUsQKTBDd7gHaNK?rs=1&pid=ImgDetMain&o=7&rm=3',
-        'Carmen': 'https://ts2.tc.mm.bing.net/th/id/OIP-C.hQQaPGda1LK4WHO0LtlOxAHaKX?rs=1&pid=ImgDetMain&o=7&rm=3',
-        'Butterfly Lovers': 'https://so1.360tres.com/t010148ea9cbe0798b4.jpg'
-    };
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {
         await api.customer.logout();
@@ -799,7 +808,7 @@
                     const ss = grouped[playId];
                     const play = playMap[playId];
                     if (!play) return;
-                    const posterUrl = play.poster || PLAY_POSTER_MAP[play.name] || '';
+                    const posterUrl = play.poster || '';
                     html += '<div class="sched-group">';
                     html += '<div class="sg-header">';
                     html += '<div class="sg-poster">' + (posterUrl ? '<img src="' + posterUrl + '" onerror="this.parentElement.textContent=\'🎭\'">' : '🎭') + '</div>';
@@ -839,7 +848,7 @@
                     if (filtered.length > 0) {
                         grid.style.display = '';
                         grid.innerHTML = filtered.map((p, idx) => {
-                            const posterUrl = p.poster || PLAY_POSTER_MAP[p.name] || '';
+                            const posterUrl = p.poster || '';
                             const tIcon = typeIcon(p.type);
                             return `
                                 <div class="showcase-card" onclick="selectPlay(${p.id})" title="点击选择《${p.name}》" style="animation-delay:${idx * 0.06}s;">
@@ -1165,40 +1174,83 @@
         sidebar.classList.toggle('collapsed', step < 2);
     }
 
+    let pendingOrderId = null;
+
     async function submitOrder() {
         const btn = document.getElementById('submitBtn');
         btn.disabled = true;
         btn.textContent = '提交中...';
         try {
-            const res = await api.ticket.buy(selectedSeats.map(s => s.id), customer.id, 1);
-            if (res && res.resCode === 10000) {
-                document.getElementById('successMsg').textContent = '订单已提交，座位已为您锁定。请凭订单号到剧院取票。';
-                document.getElementById('successOverlay').classList.add('show');
-                document.getElementById('submitBtn').textContent = '✅ 已购票';
+            const res = await api.sale.create(selectedSeats.map(s => s.id), customer.id, 1);
+            if (res && res.resCode === 10000 && res.data) {
+                pendingOrderId = res.data.id;
+                document.getElementById('pendingOrderNo').textContent = res.data.orderNo || ('#' + res.data.id);
+                document.getElementById('pendingTotal').textContent = '￥' + (res.data.totalMoney || 0).toFixed(2);
+                document.getElementById('pendingOverlay').classList.add('show');
+                btn.textContent = '✅ 已提交';
             } else {
-                alert(res ? res.resMsg : '购票失败');
+                alert(res ? res.resMsg : '下单失败');
                 btn.disabled = false;
-                btn.textContent = '确认并支付';
+                btn.textContent = '提交订单';
             }
         } catch (e) {
-            alert('网络异常，购票失败');
+            alert('网络异常，下单失败');
             btn.disabled = false;
-            btn.textContent = '确认并支付';
+            btn.textContent = '提交订单';
+        }
+    }
+
+    async function payOrder() {
+        if (!pendingOrderId) { alert('订单信息异常，请刷新重试'); return; }
+        const payBtn = document.getElementById('payBtn');
+        payBtn.disabled = true;
+        payBtn.textContent = '支付中...';
+        try {
+            const res = await api.sale.pay(pendingOrderId);
+            if (res && res.resCode === 10000) {
+                document.getElementById('pendingOverlay').classList.remove('show');
+                document.getElementById('successMsg').textContent = '支付成功，座位已确认。请凭订单号到剧院取票。';
+                document.getElementById('successOverlay').classList.add('show');
+            } else {
+                alert(res ? res.resMsg : '支付失败，请重试');
+            }
+        } catch (e) {
+            alert('网络异常，支付失败');
+        }
+        payBtn.disabled = false;
+        payBtn.textContent = '立即支付';
+    }
+
+    async function cancelPendingOrder() {
+        if (!confirm('确定取消此订单？已选座位将被释放。')) return;
+        const res = await api.sale.cancelOrder(pendingOrderId);
+        if (res && res.resCode === 10000) {
+            document.getElementById('pendingOverlay').classList.remove('show');
+            pendingOrderId = null;
+            await unlockSelectedSeats();
+            selectedSeats = [];
+            updateSidebar();
+            document.getElementById('submitBtn').disabled = false;
+            document.getElementById('submitBtn').textContent = '提交订单';
+        } else {
+            alert(res ? res.resMsg : '取消失败');
         }
     }
 
     async function closeSuccess() {
-        await unlockSelectedSeats();
         document.getElementById('successOverlay').classList.remove('show');
         selectedPlay = null;
         selectedSchedule = null;
         selectedSeats = [];
+        pendingOrderId = null;
         maxRow = 0; maxCol = 0;
         document.getElementById('s3PlayName').textContent = '--';
         document.getElementById('s3Studio').textContent = '--';
         document.getElementById('s3Time').textContent = '--';
         document.getElementById('s3Selected').textContent = '暂未选择座位';
         document.getElementById('s3Total').textContent = '￥0.00';
+        document.getElementById('submitBtn').disabled = false;
+        document.getElementById('submitBtn').textContent = '提交订单';
         goToStep(1);
         loadPlays();
     }
